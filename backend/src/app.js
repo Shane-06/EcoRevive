@@ -1,11 +1,12 @@
 const express = require('express');
-const path = require('path');
 const cors = require('cors');
 const config = require('./config');
 const apiRoutes = require('./routes');
 const notFoundHandler = require('./middleware/notFound.middleware');
 const errorHandler = require('./middleware/error.middleware');
 const { sendSuccess } = require('./utils/apiResponse');
+const { NotFoundError } = require('./utils/errors');
+const storageService = require('./services/storage.service');
 
 const app = express();
 
@@ -19,9 +20,20 @@ app.use(cors(config.cors));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve uploaded media statically if directory exists
-const uploadDir = path.join(__dirname, '../uploads');
-app.use('/uploads', express.static(uploadDir));
+// Serve local evidence through the same short-lived URL contract as cloud storage.
+app.get('/uploads/:filename', (req, res, next) => {
+  const { filename } = req.params;
+  if (!storageService.canReadLocalPhoto(filename, req.query.token)) {
+    return next(new NotFoundError('Photo not found', 'PHOTO_NOT_FOUND'));
+  }
+  return res.sendFile(filename, {
+    root: storageService.uploadDir,
+    cacheControl: false,
+    headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+  }, (err) => {
+    if (err) next(err.status === 404 ? new NotFoundError('Photo not found', 'PHOTO_NOT_FOUND') : err);
+  });
+});
 
 // Root welcome & discovery endpoint
 app.get('/', (req, res) => {

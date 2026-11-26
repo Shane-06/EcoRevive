@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import VerificationQueue from '../components/admin/VerificationQueue';
 import VerificationModal from '../components/admin/VerificationModal';
 import verificationService from '../services/verification.service';
+import { apiClient } from '../api/client';
 
 describe('Milestone 15 — Admin Verification Workflow Tests', () => {
   const mockQueueTrees = [
@@ -69,6 +70,18 @@ describe('Milestone 15 — Admin Verification Workflow Tests', () => {
   });
 
   describe('VerificationModal', () => {
+    it('loads evidence through the admin photo endpoint and displays the signed image', async () => {
+      const photoUrl = '/uploads/tree-photo-1.jpg?token=signed';
+      const get = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: { photoUrl } });
+      render(<VerificationModal tree={mockQueueTrees[0]} onClose={() => {}} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Load evidence photo' }));
+
+      const photo = await screen.findByRole('img', { name: 'Plantation evidence for Neem' });
+      expect(get).toHaveBeenCalledWith('/admin/verifications/tree-pending/photo');
+      expect(photo).toHaveAttribute('src', new URL(photoUrl, window.location.origin).href);
+    });
+
     it('Transition 1: Pending tree displays "Start Review" and calls startReview API', async () => {
       const statusUpdatedSpy = vi.fn();
       vi.spyOn(verificationService, 'startReview').mockResolvedValueOnce({

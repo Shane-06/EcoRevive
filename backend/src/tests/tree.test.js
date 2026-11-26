@@ -4,6 +4,7 @@ const { query, closePool } = require('../config/db');
 const { signToken } = require('../utils/jwt');
 const userRepository = require('../repositories/user.repository');
 const treeRepository = require('../repositories/tree.repository');
+const storageService = require('../services/storage.service');
 
 describe('Milestone 5 — Tree + Plantation Registration & Contributor Endpoints', () => {
   let contributorUser;
@@ -14,6 +15,7 @@ describe('Milestone 5 — Tree + Plantation Registration & Contributor Endpoints
   let adminToken;
   let caretakerUser;
   let caretakerToken;
+  let uploadedPhotoReference;
 
   const createdTreeIds = [];
   const createdUserIds = [];
@@ -64,6 +66,7 @@ describe('Milestone 5 — Tree + Plantation Registration & Contributor Endpoints
   });
 
   afterAll(async () => {
+    await storageService.deleteFile(uploadedPhotoReference);
     // Clean up created trees for all test contributors
     for (const userId of createdUserIds) {
       await treeRepository.deleteByContributorId(userId);
@@ -328,6 +331,7 @@ describe('Milestone 5 — Tree + Plantation Registration & Contributor Endpoints
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       const { tree } = res.body.data;
+      uploadedPhotoReference = tree.photoReference;
       expect(tree.species).toBe('Shisham');
       expect(tree.photoReference).toMatch(/^uploads\/tree-/);
       createdTreeIds.push(tree.id);

@@ -28,6 +28,9 @@ class TreeHealthController {
       } else if (photo && typeof photo === 'string') {
         finalPhotoReference = photo.trim();
       }
+      if (!req.file && storageService.isPrivateReference(finalPhotoReference)) {
+        throw new BadRequestError('Upload photo evidence or provide an external photo URL', 'INVALID_PHOTO_REFERENCE');
+      }
 
       const result = await treeHealthService.createHealthLog({
         treeIdentifier: treeId,
@@ -72,12 +75,12 @@ class TreeHealthController {
    */
   async getHealthLogPhoto(req, res, next) {
     try {
-      const { logId } = req.params;
+      const { treeId, logId } = req.params;
       if (!logId) {
         throw new BadRequestError('Log ID is required', 'MISSING_LOG_ID');
       }
 
-      const log = await treeHealthRepository.findHealthLogById(logId);
+      const log = await treeHealthRepository.findHealthLogById(treeId, logId);
       if (!log) {
         throw new NotFoundError(`Health log '${logId}' not found`, 'LOG_NOT_FOUND');
       }

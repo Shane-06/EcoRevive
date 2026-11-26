@@ -43,4 +43,19 @@ describe('Milestone 2 — Health & Root Endpoints', () => {
       expect(res.body.data).toHaveProperty('database', 'connected');
     });
   });
+
+  it('keeps liveness reachable and reports degraded when PostgreSQL is disconnected', async () => {
+    let appWithoutDb;
+    jest.isolateModules(() => {
+      const db = require('../config/db');
+      jest.spyOn(db, 'testConnection').mockResolvedValue({ connected: false });
+      appWithoutDb = require('../app');
+    });
+
+    for (const route of ['/api/health', '/api/v1/health']) {
+      const res = await request(appWithoutDb).get(route);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ status: 'degraded', database: 'disconnected' });
+    }
+  });
 });

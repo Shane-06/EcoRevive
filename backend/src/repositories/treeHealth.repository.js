@@ -184,11 +184,15 @@ class TreeHealthRepository {
     return res.rows;
   }
   /**
-   * Retrieves a single health observation by UUID, joined with tree info.
+   * Retrieves a single health observation belonging to the requested tree.
+   * @param {string} treeIdentifier - Tree UUID or public Tree ID
    * @param {string} logId - Health log UUID
    * @returns {Promise<object|null>} Health log record or null
    */
-  async findHealthLogById(logId) {
+  async findHealthLogById(treeIdentifier, logId) {
+    if (!UUID_REGEX.test(logId)) return null;
+
+    const treeFilter = UUID_REGEX.test(treeIdentifier) ? 't.id = $2' : 't.tree_id = $2';
     const sql = `
       SELECT
         hl.id,
@@ -203,9 +207,9 @@ class TreeHealthRepository {
         hl.created_at
       FROM health_logs hl
       JOIN trees t ON hl.tree_id = t.id
-      WHERE hl.id = $1;
+      WHERE hl.id = $1 AND ${treeFilter};
     `;
-    const res = await query(sql, [logId]);
+    const res = await query(sql, [logId, treeIdentifier]);
     return res.rows[0] || null;
   }
 }

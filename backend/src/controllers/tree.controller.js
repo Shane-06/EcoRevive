@@ -32,6 +32,8 @@ class TreeController {
           file: req.file,
           prefix: 'trees',
         });
+      } else if (storageService.isPrivateReference(resolvedPhotoRef)) {
+        throw new BadRequestError('Upload photo evidence or provide an external photo URL', 'INVALID_PHOTO_REFERENCE');
       }
 
       const tree = await treeService.registerPlantation({

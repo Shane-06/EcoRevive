@@ -82,6 +82,7 @@ export default function AdminVerificationsPage() {
       {/* Selected Tree Inspection Modal */}
       {selectedTree && (
         <VerificationModal
+            key={selectedTree.id}
           tree={selectedTree}
           onClose={() => setSelectedTree(null)}
           onStatusUpdated={handleStatusUpdated}

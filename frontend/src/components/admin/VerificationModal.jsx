@@ -15,8 +15,23 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
   const [rejectionReason, setRejectionReason] = useState('');
   const [validationError, setValidationError] = useState(null);
   const [approvedIdentity, setApprovedIdentity] = useState(null);
+  const [photoUrl, setPhotoUrl] = useState(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoError, setPhotoError] = useState(null);
 
   if (!currentTree) return null;
+
+  const handleLoadPhoto = async () => {
+    setPhotoLoading(true);
+    setPhotoError(null);
+    try {
+      setPhotoUrl(await verificationService.getVerificationPhoto(currentTree.id));
+    } catch (err) {
+      setPhotoError(err.message);
+    } finally {
+      setPhotoLoading(false);
+    }
+  };
 
   const handleStartReview = async () => {
     setActionLoading(true);
@@ -164,11 +179,31 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
           <div className="p-4 rounded-xl bg-warm-50 border border-warm-300 space-y-2">
             <h4 className="font-semibold text-charcoal-700 text-xs uppercase tracking-wider">Photo Evidence</h4>
             {currentTree.photoReference ? (
-              <div className="p-3 rounded-lg bg-white border border-warm-300 text-xs text-charcoal-800 break-all font-mono">
-                {currentTree.photoReference}
-              </div>
+              <>
+                <button
+                  type="button"
+                  onClick={handleLoadPhoto}
+                  disabled={photoLoading}
+                  className="px-3 py-2 rounded-lg bg-white border border-warm-300 text-xs font-semibold text-forest-800 disabled:opacity-50"
+                >
+                  {photoLoading ? 'Loading photo…' : 'Load evidence photo'}
+                </button>
+                {photoError && <ErrorAlert message={photoError} />}
+                {photoUrl && (
+                  <img
+                    src={photoUrl}
+                    alt={`Plantation evidence for ${currentTree.species}`}
+                    className="max-h-64 w-full object-contain rounded-lg bg-white"
+                    referrerPolicy="no-referrer"
+                    onError={() => {
+                      setPhotoUrl(null);
+                      setPhotoError('The photo could not be displayed.');
+                    }}
+                  />
+                )}
+              </>
             ) : (
-              <p className="text-xs text-charcoal-500 italic">No external photo reference provided.</p>
+              <p className="text-xs text-charcoal-500 italic">No photo evidence provided.</p>
             )}
           </div>
 

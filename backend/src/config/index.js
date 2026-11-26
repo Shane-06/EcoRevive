@@ -1,15 +1,19 @@
 const dotenv = require('dotenv');
 
-// Load environment variables from .env if present
-dotenv.config();
+// Test suites write fixtures and must use a dedicated database.
+const isTest = process.env.NODE_ENV === 'test';
+if (!isTest) dotenv.config();
+
+const databaseUrl = isTest
+  ? process.env.TEST_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/ecorevive_test'
+  : process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/ecorevive';
 
 /**
  * Resolves PostgreSQL SSL configuration securely.
  * Enforces certificate verification by default and supports provider-compatible options.
  * Does not disable certificate verification globally.
  */
-function resolveDbSslConfig() {
-  const dbUrl = process.env.DATABASE_URL || '';
+function resolveDbSslConfig(dbUrl = process.env.DATABASE_URL || '') {
   const isExplicitSslDisabled = process.env.DB_SSL === 'false' || process.env.DB_SSL === '0';
   if (isExplicitSslDisabled) {
     return false;
@@ -104,7 +108,7 @@ function resolveCorsOriginConfig() {
 const config = {
   env: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
-  isTest: process.env.NODE_ENV === 'test',
+  isTest,
   port: parseInt(process.env.PORT || '5000', 10),
   appUrl: (process.env.APP_URL || process.env.PUBLIC_URL || 'http://localhost:5173').trim().replace(/\/+$/, ''),
   trustProxy: resolveTrustProxyConfig(),
@@ -116,11 +120,11 @@ const config = {
     prefix: '/api/v1',
   },
   db: {
-    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/ecorevive',
-    max: parseInt(process.env.DB_POOL_MAX || (process.env.NODE_ENV === 'test' ? '5' : '10'), 10),
+    connectionString: databaseUrl,
+    max: parseInt(process.env.DB_POOL_MAX || (isTest ? '5' : '10'), 10),
     idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT || '30000', 10),
     connectionTimeoutMillis: parseInt(process.env.DB_CONN_TIMEOUT || '5000', 10),
-    ssl: resolveDbSslConfig(),
+    ssl: resolveDbSslConfig(databaseUrl),
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'development_jwt_secret_key_change_in_production',
@@ -157,7 +161,7 @@ const config = {
     monitoringIntervalDays: parseInt(process.env.HEALTH_MONITORING_INTERVAL_DAYS || '30', 10),
   },
   storage: {
-    provider: (process.env.NODE_ENV === 'test'
+    provider: (isTest
       ? (process.env.TEST_STORAGE_PROVIDER || 'local')
       : (process.env.STORAGE_PROVIDER || 'local')
     ).trim().toLowerCase(),

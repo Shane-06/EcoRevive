@@ -2,72 +2,37 @@
 
 const fs = require('fs');
 const path = require('path');
+const { randomBytes } = require('crypto');
 const { Pool } = require('pg');
+const config = require('../config');
 const { EnvironmentCacheRepository } = require('../repositories/environmentCache.repository');
 const { OpenMeteoProvider } = require('../integrations/openMeteo.provider');
 const { SoilGridsProvider } = require('../integrations/soilGrids.provider');
 
-// Local PostgreSQL 17 test cluster configuration (isolated from production Supabase)
-const TEST_DB_CONFIG = {
-  host: '127.0.0.1',
-  port: 5433,
-  user: 'testuser',
-  database: 'postgres',
-  connectionTimeoutMillis: 3000,
-};
-
 describe('Real PostgreSQL Integration — Migration 010 & Repository Verification', () => {
+  const schema = `environment_test_${randomBytes(8).toString('hex')}`;
+  const originalFetch = global.fetch;
   let pool;
   let testRepo;
-  let isLocalPgAvailable = false;
+  let schemaCreated = false;
 
   beforeAll(async () => {
-    pool = new Pool(TEST_DB_CONFIG);
-    try {
-      const ping = await pool.query('SELECT 1 AS connected, version();');
-      isLocalPgAvailable = ping.rows[0].connected === 1;
-    } catch {
-      isLocalPgAvailable = false;
-    }
-
-    if (isLocalPgAvailable) {
-      // Ensure Supabase-standard roles exist in local test environment for migration 010 DDL verification
-      try {
-        await pool.query(`
-          DO $$
-          BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-              CREATE ROLE anon;
-            END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-              CREATE ROLE authenticated;
-            END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-              CREATE ROLE service_role;
-            END IF;
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
-              CREATE ROLE postgres;
-            END IF;
-          END $$;
-        `);
-      } catch {
-        // Ignore if role creation is restricted on local test cluster
-      }
-
-      testRepo = new EnvironmentCacheRepository({ db: pool });
-    }
+    pool = new Pool({ ...config.db, options: `-c search_path=${schema}` });
+    await pool.query(`CREATE SCHEMA ${schema}`);
+    schemaCreated = true;
+    testRepo = new EnvironmentCacheRepository({ db: pool });
   });
 
   afterAll(async () => {
-    if (pool) {
-      try {
-        await pool.query('DROP TABLE IF EXISTS environment_cache CASCADE;');
-        await pool.query('DROP TABLE IF EXISTS provider_cooldowns CASCADE;');
-      } catch {
-        // Cleanup ignore
-      }
-      await pool.end();
+    try {
+      if (schemaCreated) await pool.query(`DROP SCHEMA ${schema} CASCADE`);
+    } finally {
+      if (pool) await pool.end();
     }
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
   });
 
   // =========================================================================
@@ -75,11 +40,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
   // =========================================================================
   describe('1. Migration 010 DDL Application & Schema Conformance', () => {
     it('executes actual migration 010 SQL cleanly against real PostgreSQL', async () => {
-      if (!isLocalPgAvailable) {
-        console.warn('Skipping live PG test: local test cluster not running on 5433');
-        return;
-      }
-
       const migrationPath = path.resolve(
         __dirname,
         '../../../database/migrations/010_create_environment_cache_table.sql'
@@ -93,7 +53,7 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
       const tablesRes = await pool.query(`
         SELECT table_name
         FROM information_schema.tables
-        WHERE table_schema = 'public'
+        WHERE table_schema = current_schema()
           AND table_name IN ('environment_cache', 'provider_cooldowns')
         ORDER BY table_name;
       `);
@@ -104,12 +64,10 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('verifies environment_cache columns and data types in PostgreSQL', async () => {
-      if (!isLocalPgAvailable) return;
-
       const colsRes = await pool.query(`
         SELECT column_name, data_type, is_nullable
         FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'environment_cache';
+        WHERE table_schema = current_schema() AND table_name = 'environment_cache';
       `);
 
       const colMap = new Map(colsRes.rows.map((r) => [r.column_name, r]));
@@ -128,12 +86,10 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('verifies provider_cooldowns columns including atomic permit coordination', async () => {
-      if (!isLocalPgAvailable) return;
-
       const colsRes = await pool.query(`
         SELECT column_name, data_type
         FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'provider_cooldowns';
+        WHERE table_schema = current_schema() AND table_name = 'provider_cooldowns';
       `);
 
       const colMap = new Map(colsRes.rows.map((r) => [r.column_name, r]));
@@ -145,12 +101,10 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('verifies RLS is enabled on both environment_cache and provider_cooldowns', async () => {
-      if (!isLocalPgAvailable) return;
-
       const rlsRes = await pool.query(`
         SELECT tablename, rowsecurity
         FROM pg_tables
-        WHERE schemaname = 'public' AND tablename IN ('environment_cache', 'provider_cooldowns');
+        WHERE schemaname = current_schema() AND tablename IN ('environment_cache', 'provider_cooldowns');
       `);
 
       const rlsMap = new Map(rlsRes.rows.map((r) => [r.tablename, r.rowsecurity]));
@@ -164,8 +118,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
   // =========================================================================
   describe('2. Real Cache CRUD, Expiry & Upsert Verification', () => {
     it('inserts and retrieves a valid weather cache record in PostgreSQL', async () => {
-      if (!isLocalPgAvailable) return;
-
       const weatherData = {
         temperature: 28.5,
         humidity: 62,
@@ -201,8 +153,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('upsertCache: updates record in-place without key violation on duplicate (grid_key, cache_type)', async () => {
-      if (!isLocalPgAvailable) return;
-
       const updatedWeatherData = {
         temperature: 31.0,
         humidity: 55,
@@ -238,8 +188,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('enforces isolated storage between exact-site and regional soil cache entries', async () => {
-      if (!isLocalPgAvailable) return;
-
       const exactSoilData = {
         ph: 7.2,
         clayPercentage: 25.0,
@@ -295,8 +243,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('rejects invalid measurements and unapproved texture strings from insertion', async () => {
-      if (!isLocalPgAvailable) return;
-
       const badSoilData = {
         ph: 7.0,
         texture: 'InvalidSyntheticClay', // Not in USDA 12 classes
@@ -325,8 +271,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
   // =========================================================================
   describe('3. Provider Cooldown Persistence & Restart Recovery', () => {
     it('persists provider cooldown in PostgreSQL and updates on conflict', async () => {
-      if (!isLocalPgAvailable) return;
-
       const success = await testRepo.setProviderCooldown(
         'open-meteo',
         180,
@@ -348,8 +292,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('restores active cooldown on provider startup (simulating Render cold-boot restart)', async () => {
-      if (!isLocalPgAvailable) return;
-
       // Seed active cooldown in database
       await testRepo.setProviderCooldown('open-meteo', 600, 'Render restart test cooldown');
 
@@ -369,8 +311,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('persists and restores SoilGrids failure cooldown in PostgreSQL across fresh provider instances', async () => {
-      if (!isLocalPgAvailable) return;
-
       // Seed active failure cooldown in PostgreSQL
       await testRepo.setProviderCooldown('soilgrids', 60, 'SoilGrids request timed out');
 
@@ -402,7 +342,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
   // =========================================================================
   describe('4. Outbound Permit Lifecycle & Concurrency Invariants', () => {
     beforeEach(async () => {
-      if (!isLocalPgAvailable) return;
       // Reset cooldowns and permits for clean test conditions
       await pool.query(
         "UPDATE provider_cooldowns SET cooldown_until = '1970-01-01', permit_holder = NULL, permit_expires_at = NULL WHERE provider_name IN ('open-meteo', 'soilgrids');"
@@ -410,8 +349,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('4.1 Simultaneous permit acquisition: only one instance succeeds, second is serialized/denied', async () => {
-      if (!isLocalPgAvailable) return;
-
       // Simulate two instances attempting to acquire outbound permit at the same millisecond
       const [res1, res2] = await Promise.all([
         testRepo.acquireOutboundPermit('open-meteo', 10, 'instance-alpha'),
@@ -435,8 +372,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('4.2 Permit release: verified after Success (200), Rate Limit (429), Server Error (5xx), and Timeout', async () => {
-      if (!isLocalPgAvailable) return;
-
       const provider = new OpenMeteoProvider({ cacheRepo: testRepo });
 
       // Scenario A: Success (200 OK)
@@ -497,8 +432,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('4.3 Delayed request approaching lease expiry: lease auto-expires safely and permits subsequent caller', async () => {
-      if (!isLocalPgAvailable) return;
-
       // Instance 1 acquires a 1-second permit
       const permit1 = await testRepo.acquireOutboundPermit('open-meteo', 1, 'inst-delay-1');
       expect(permit1.granted).toBe(true);
@@ -520,8 +453,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it('4.4 Cooldown activation racing with permit acquisition: 429 cooldown is NEVER overwritten by concurrent acquire', async () => {
-      if (!isLocalPgAvailable) return;
-
       // 1. Activate 429 cooldown (60 seconds)
       await testRepo.setProviderCooldown('open-meteo', 60, 'Race test 429');
 
@@ -541,8 +472,6 @@ describe('Real PostgreSQL Integration — Migration 010 & Repository Verificatio
     });
 
     it("4.5 Stale permit holder safety: stale instance cannot release another instance's active permit", async () => {
-      if (!isLocalPgAvailable) return;
-
       // 1. Instance 1 acquires a short 1-second permit
       await testRepo.acquireOutboundPermit('open-meteo', 1, 'stale-instance-1');
 

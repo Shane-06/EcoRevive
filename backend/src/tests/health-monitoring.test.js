@@ -254,11 +254,11 @@ describe('Milestone 11 — Tree Health Monitoring Backend Integration Tests', ()
         .set('Authorization', `Bearer ${caretakerToken}`)
         .send({
           healthStatus: 'Healthy',
-          photoReference: 'uploads/existing-photo-key.jpg',
+          photoReference: 'https://example.org/existing-photo.jpg',
         });
 
       expect(res.status).toBe(201);
-      expect(res.body.data.healthLog.photoReference).toBe('uploads/existing-photo-key.jpg');
+      expect(res.body.data.healthLog.photoReference).toBe('https://example.org/existing-photo.jpg');
     });
   });
 

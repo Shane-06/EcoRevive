@@ -110,4 +110,16 @@ describe('Alternative environmental access', () => {
     expect(result.reason).toBe('urban_mask');
     expect(result.data).toBeNull();
   });
+
+  it('returns a partial regional sample when a missing layer prevents an exact-site result', async () => {
+    const { provider } = coverageProvider({ masked: true, broken: true });
+    const coords = { latitude: 30.7, longitude: 76.8 };
+    const result = await provider.fetchSoil(coords);
+    expect(result.status).toBe('regional_baseline');
+    expect(result.isExactSiteMeasurement).toBe(false);
+    expect(result.data).toMatchObject({ ph: 6.3, organicCarbon: null });
+    expect(result.metadata.missingProperties).toEqual(['soc']);
+    const exactOnly = await provider.fetchSoil({ ...coords, enableRegionalBaseline: false });
+    expect(exactOnly).toMatchObject({ status: 'unavailable', reason: 'provider_error', data: null });
+  });
 });

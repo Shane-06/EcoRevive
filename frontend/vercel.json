@@ -5,6 +5,10 @@
       "destination": "https://ecorevive-api.onrender.com/api/:path*"
     },
     {
+      "source": "/uploads/:path*",
+      "destination": "https://ecorevive-api.onrender.com/uploads/:path*"
+    },
+    {
       "source": "/:path*",
       "destination": "/index.html"
     }

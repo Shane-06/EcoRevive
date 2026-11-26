@@ -1,4 +1,5 @@
 const treeHealthRepository = require('../repositories/treeHealth.repository');
+const storageService = require('./storage.service');
 const {
   BadRequestError,
   NotFoundError,
@@ -15,8 +16,7 @@ class TreeHealthService {
    */
   formatHealthLogItem(row, { isPublic = false } = {}) {
     let photoRef = row.photo_reference || null;
-    // Privacy: Never expose private cloud storage keys or URLs through public responses
-    if (isPublic && photoRef && (photoRef.startsWith('health/') || photoRef.startsWith('trees/'))) {
+    if (isPublic && storageService.isPrivateReference(photoRef)) {
       photoRef = null;
     }
 

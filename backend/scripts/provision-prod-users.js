@@ -320,7 +320,9 @@ async function resolveAmbiguousCommit({
       if (resolverClient && !testHooks.mockResolverClient) {
         try {
           resolverClient.release();
-        } catch (_e) {}
+        } catch (_e) {
+          // Preserve the verification result if releasing the connection fails.
+        }
       }
     }
 
@@ -443,7 +445,6 @@ async function provisionProductionUsers(deps = {}) {
   let client = null;
   let transactionActive = false;
   let commitAttempted = false;
-  let commitConfirmed = false;
   let deliveryFileCreated = false;
   let createdUserRecords = [];
 
@@ -557,7 +558,6 @@ async function provisionProductionUsers(deps = {}) {
       }
       await client.query('COMMIT');
       transactionActive = false;
-      commitConfirmed = true;
       console.log('[Transaction] Transaction successfully committed.');
     } catch (commitErr) {
       console.log('\n[Ambiguous Commit Detected]');
@@ -571,7 +571,9 @@ async function provisionProductionUsers(deps = {}) {
         try {
           client.release(true);
           client = null;
-        } catch (_e) {}
+        } catch (_e) {
+          // The finalizer can retry releasing this connection if needed.
+        }
       }
 
       // Execute Ambiguous COMMIT Resolver with exact created ID verification and delayed polling
@@ -587,14 +589,12 @@ async function provisionProductionUsers(deps = {}) {
         // Outcome B: Confirmed committed with exact matching IDs
         console.log('[Ambiguity Resolved] Both accounts exist with exact matching IDs and roles. COMMIT DID SUCCEED.');
         console.log('[Ambiguity Resolved] Preserving credential file. Resolving state to COMMITTED.');
-        commitConfirmed = true;
         transactionActive = false;
       } else if (resolution.status === 'CONFIRMED_ABORTED') {
         // Outcome C: Genuinely confirmed aborted by explicit database abort code
         console.log('[Ambiguity Resolved] Definitive database abort confirmed.');
         console.log(`  Detail: ${resolution.reason}`);
         transactionActive = false;
-        commitConfirmed = false;
         safeCleanupDeliveryFile();
         const cleanAbortErr = new Error(`COMMIT query failed with confirmed database abort: ${commitErr.message}`);
         cleanAbortErr.outcome = PROVISIONING_OUTCOMES.CONFIRMED_ABORTED;
@@ -698,7 +698,11 @@ async function provisionProductionUsers(deps = {}) {
         console.error('[Compensating Rollback Error] Failed to execute compensating deletion:', compErr.message);
       } finally {
         if (compClient) {
-          try { compClient.release(); } catch (_e) {}
+          try {
+            compClient.release();
+          } catch (_e) {
+            // Preserve the result of the compensating deletion.
+          }
         }
       }
 
@@ -753,11 +757,15 @@ async function provisionProductionUsers(deps = {}) {
     if (client) {
       try {
         client.release();
-      } catch (_e) {}
+      } catch (_e) {
+        // Closing the pool below is still attempted.
+      }
     }
     try {
       await closePool();
-    } catch (_e) {}
+    } catch (_e) {
+      // Preserve the original provisioning outcome.
+    }
   }
 }
 

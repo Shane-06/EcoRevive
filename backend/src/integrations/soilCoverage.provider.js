@@ -90,18 +90,23 @@ class SoilCoverageProvider {
     };
     const exact = sample(lat, lng);
     if (exact) return exact;
-    if (tile.layers.length < 5) return { status: 'unavailable', source: 'ISRIC SoilGrids WCS', data: null, reason: 'provider_error', error: 'Incomplete coverage response; urban masking cannot yet be established.' };
-    if (!enableRegionalBaseline) return { status: 'unavailable', source: 'ISRIC SoilGrids WCS', data: null, reason: 'urban_mask', error: 'The selected pixel has no modeled values; regional sampling is disabled.' };
-    // Sample the existing four-cardinal strategy from the same downloaded rasters:
-    // no additional network calls and no fabricated values at masked pixels.
-    const dy = 10 / 110.574, dx = 10 / (111.32 * Math.max(0.01, Math.abs(Math.cos(lat * Math.PI / 180))));
-    for (const [direction, a, b] of [['North', lat + dy, lng], ['East', lat, lng + dx], ['South', lat - dy, lng], ['West', lat, lng - dx]]) {
-      if (a >= -90 && a <= 90 && b >= -180 && b <= 180) {
-        const regional = sample(a, b, direction);
-        if (regional) return regional;
+    if (enableRegionalBaseline) {
+      // A nearby pixel can provide modeled values even when a layer download failed.
+      const dy = 10 / 110.574, dx = 10 / (111.32 * Math.max(0.01, Math.abs(Math.cos(lat * Math.PI / 180))));
+      for (const [direction, a, b] of [['North', lat + dy, lng], ['East', lat, lng + dx], ['South', lat - dy, lng], ['West', lat, lng - dx]]) {
+        if (a >= -90 && a <= 90 && b >= -180 && b <= 180) {
+          const regional = sample(a, b, direction);
+          if (regional) return regional;
+        }
       }
     }
-    return { status: 'unavailable', source: 'ISRIC SoilGrids WCS', data: null, reason: 'urban_mask', error: 'The selected point and cardinal regional samples have no modeled soil values.' };
+    if (tile.layers.length < 5) return { status: 'unavailable', source: 'ISRIC SoilGrids WCS', data: null, reason: 'provider_error', error: 'Incomplete coverage response; urban masking cannot yet be established.' };
+    return {
+      status: 'unavailable', source: 'ISRIC SoilGrids WCS', data: null, reason: 'urban_mask',
+      error: enableRegionalBaseline
+        ? 'The selected point and cardinal regional samples have no modeled soil values.'
+        : 'The selected pixel has no modeled values; regional sampling is disabled.',
+    };
   }
 
   async _load(lat, lng, signal, timeoutMs) {

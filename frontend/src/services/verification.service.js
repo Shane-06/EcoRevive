@@ -26,6 +26,17 @@ export const verificationService = {
     return response.data;
   },
 
+  async getVerificationPhoto(treeId) {
+    const response = await apiClient.get(`/admin/verifications/${encodeURIComponent(treeId)}/photo`);
+    const { photoUrl } = response.data;
+    if (!photoUrl) throw new Error('Photo evidence is unavailable.');
+
+    const apiBase = new URL(apiClient.baseUrl, window.location.origin);
+    const url = new URL(photoUrl, apiBase.origin);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('The photo URL is invalid.');
+    return url.href;
+  },
+
   /**
    * Starts review on a plantation (transitions Pending -> Under Review).
    * @param {string} treeId - Internal UUID of tree record

@@ -130,7 +130,13 @@ describe('Supabase & Local Storage Service Integration Tests', () => {
       expect(fs.existsSync(localDiskPath)).toBe(true);
 
       const signed = await storageService.getSignedUrl(ref);
-      expect(signed).toBe(`/${ref}`);
+      expect(signed).toMatch(/^\/uploads\/.+\?token=/);
+      const downloaded = await request(app).get(signed);
+      expect(downloaded.status).toBe(200);
+      expect(downloaded.body).toEqual(mockFile.buffer);
+      expect(downloaded.headers['cache-control']).toBe('private, no-store');
+      expect((await request(app).get(`/${ref}`)).status).toBe(404);
+      expect((await request(app).get(await storageService.getSignedUrl(ref, -1))).status).toBe(404);
     });
 
     it('STOR-02: Supabase provider uploads buffer via REST API and returns stable object key', async () => {
@@ -404,6 +410,16 @@ describe('Supabase & Local Storage Service Integration Tests', () => {
       const res = await request(app).get(`/api/v1/trees/some-id/photo`);
       expect(res.status).toBe(401);
     });
+
+    it('rejects client-supplied internal photo references', async () => {
+      const res = await request(app)
+        .post('/api/v1/trees')
+        .set('Authorization', `Bearer ${contributorToken}`)
+        .send({ species: 'Neem', latitude: 28.61, longitude: 77.21, plantedOn: '2026-09-01', photoReference: 'trees/private.jpg' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_PHOTO_REFERENCE');
+    });
   });
 
   // =========================================================================
@@ -464,6 +480,20 @@ describe('Supabase & Local Storage Service Integration Tests', () => {
 
       expect(photoRes.status).toBe(200);
       expect(photoRes.body.data.photoUrl).toContain('token=caretaker_signed_token');
+
+      const internalIdRes = await request(app)
+        .get(`/api/v1/trees/${verifiedTreeId}/health-logs/${healthLog.id}/photo`)
+        .set('Authorization', `Bearer ${caretakerToken}`);
+      expect(internalIdRes.status).toBe(200);
+
+      for (const [treeId, logId] of [['ER-PLT-77002', healthLog.id], [publicTreeId, 'invalid-id']]) {
+        const missing = await request(app)
+          .get(`/api/v1/trees/${treeId}/health-logs/${logId}/photo`)
+          .set('Authorization', `Bearer ${caretakerToken}`);
+        expect(missing.status).toBe(404);
+        expect(missing.body.error.code).toBe('LOG_NOT_FOUND');
+      }
+      expect(global.fetch).toHaveBeenCalledTimes(2);
     });
 
     it('API-STOR-08: Privacy: Public tree profile strictly excludes original plantation photo', async () => {

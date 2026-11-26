@@ -15,7 +15,7 @@ const getHealthStatus = async (req, res) => {
   }
 
   const healthData = {
-    status: 'operational',
+    status: dbStatus === 'connected' ? 'operational' : 'degraded',
     service: 'ecorevive-backend',
     version: '1.0.0',
     environment: config.env,

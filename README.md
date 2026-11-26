@@ -744,7 +744,7 @@ CREATE DATABASE ecorevive;
 ```
 
 #### 2. Run Database Migrations
-Executes all 9 migrations sequentially inside transactions with tracking in `schema_migrations`:
+Executes all migrations sequentially inside transactions with tracking in `schema_migrations`:
 ```bash
 npm --prefix backend run db:migrate
 ```
@@ -778,12 +778,18 @@ npm --prefix frontend run dev
 
 ### Running Tests & Build
 
+Create a separate PostGIS database for backend tests. Set `TEST_DATABASE_URL` to that database before running Jest. The default targets `ecorevive_test` on localhost, and the test process ignores the regular `.env` file.
+
 ```bash
-# Run backend test suite (in-band to avoid parallel database races)
-cd backend && npx jest --runInBand
+# Initialize a disposable test database, using your own local connection details
+export TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ecorevive_test
+DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:migrate
+DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:seed
+DATABASE_URL="$TEST_DATABASE_URL" npm --prefix backend run db:ingest
+npm --prefix backend test -- --runInBand
 
 # Run frontend test suite
-cd ../frontend && npm test
+npm --prefix frontend test
 
 # Run backend and frontend linters
 npm --prefix backend run lint
@@ -804,6 +810,7 @@ npm --prefix frontend run build
 | `PORT` | Integer | `5000` | Port on which Express server listens |
 | `NODE_ENV` | String | `development` | Runtime environment (`development`, `production`, `test`) |
 | `DATABASE_URL` | String | `postgresql://...` | Connection URI for PostgreSQL with PostGIS enabled |
+| `TEST_DATABASE_URL` | String | `postgresql://postgres:postgres@localhost:5432/ecorevive_test` | Connection URI for the disposable database used by backend tests |
 | `DB_POOL_MAX` | Integer | `20` | Maximum number of concurrent connections in PostgreSQL pool |
 | `JWT_SECRET` | String | *(Required)* | Secret key used for signing and verifying Bearer JWT tokens |
 | `JWT_EXPIRES_IN` | String | `7d` | Lifetime of signed authentication tokens (e.g., `7d`, `24h`) |
@@ -833,7 +840,8 @@ All API routes (except system liveness checks) are namespaced under `/api/v1`.
 
 ### 1. Health & Discovery
 - `GET /` — API service discovery and version metadata (Public).
-- `GET /api/health` — System liveness, uptime, and database connectivity check (Public).
+- `GET /api/health` — System liveness, uptime, and database connectivity check (Public). Reports `degraded` while the database is disconnected, with HTTP 200 for process liveness.
+- `GET /api/v1/health` — Versioned alias for the system health check (Public).
 
 ### 2. Authentication & Profile
 - `POST /api/v1/auth/register` — Register a new contributor account (Public).

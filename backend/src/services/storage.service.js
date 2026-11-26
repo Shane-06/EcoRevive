@@ -2,6 +2,15 @@ const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const { BadRequestError, AppError } = require('../utils/errors');
+const { signToken, verifyToken } = require('../utils/jwt');
+
+const LOCAL_PHOTO_FILENAME = /^[\w-][\w.-]*\.(?:jpe?g|png|webp)$/i;
+const PHOTO_EXTENSIONS = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/jpg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+]);
 
 class StorageService {
   constructor() {
@@ -35,14 +44,32 @@ class StorageService {
     return (config.storage && config.storage.supabaseServiceRoleKey) || '';
   }
 
+  isPrivateReference(reference) {
+    return typeof reference === 'string' && /^\/?(?:uploads|trees|health)\//.test(reference.trim());
+  }
+
+  supportsPhotoType(mimeType) {
+    return PHOTO_EXTENSIONS.has(mimeType?.toLowerCase());
+  }
+
+  canReadLocalPhoto(filename, token) {
+    if (!LOCAL_PHOTO_FILENAME.test(filename) || typeof token !== 'string') return false;
+    try {
+      const claims = verifyToken(token);
+      return claims.purpose === 'photo' && claims.filename === filename;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   /**
    * Generates a unique, collision-resistant filename/key.
    * @param {string} prefix - 'trees' or 'health'
-   * @param {string} originalName - Original filename
+   * @param {string} mimeType - Uploaded image MIME type
    * @returns {string} Unique file key
    */
-  generateFileKey(prefix, originalName = 'photo.jpg') {
-    const ext = path.extname(originalName).toLowerCase() || '.jpg';
+  generateFileKey(prefix, mimeType = 'image/jpeg') {
+    const ext = PHOTO_EXTENSIONS.get(mimeType.toLowerCase()) || '.jpg';
     const timestamp = Date.now();
     const random = Math.round(Math.random() * 1e9);
     const singularPrefix = prefix === 'health' ? 'health' : 'tree';
@@ -65,7 +92,7 @@ class StorageService {
       throw new BadRequestError('No file provided for upload', 'MISSING_FILE');
     }
 
-    const key = this.generateFileKey(prefix, file.originalname);
+    const key = this.generateFileKey(prefix, file.mimetype);
 
     if (this.isSupabase) {
       // Memory buffer upload to Supabase Storage
@@ -156,7 +183,7 @@ class StorageService {
    * @param {number} [expiresIn=3600] - Expiry in seconds (default: 1 hour)
    * @returns {Promise<string|null>} Signed URL or local URL path
    */
-  async getSignedUrl(objectKey, expiresIn = 3600) {
+  async getSignedUrl(objectKey, expiresIn = config.storage.signedUrlExpiresIn) {
     if (!objectKey || typeof objectKey !== 'string') {
       return null;
     }
@@ -169,9 +196,11 @@ class StorageService {
     }
 
     // Local uploads reference
-    if (trimmed.startsWith('uploads/')) {
-      const cleanPath = trimmed.replace(/^\/+/, '');
-      return `/${cleanPath}`;
+    if (/^\/?uploads\//.test(trimmed)) {
+      const filename = trimmed.replace(/^\/?uploads\//, '');
+      if (!LOCAL_PHOTO_FILENAME.test(filename)) return null;
+      const token = signToken({ purpose: 'photo', filename }, { expiresIn: expiresIn || 3600 });
+      return `/uploads/${filename}?token=${token}`;
     }
 
     // Supabase object reference (e.g. 'trees/...' or 'health/...')

@@ -1,28 +1,15 @@
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const config = require('../config');
+const storageService = require('../services/storage.service');
 const { BadRequestError } = require('../utils/errors');
-
-// Ensure uploads directory exists
-const uploadDir = path.join(__dirname, '../../uploads');
-if (!fs.existsSync(uploadDir)) {
-  try {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  } catch (_e) {
-    // Ignore in read-only / restricted environments
-  }
-}
 
 // Configure disk storage for local mode
 const diskStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, uploadDir);
+    cb(null, storageService.uploadDir);
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-    cb(null, `tree-${uniqueSuffix}${ext}`);
+    cb(null, path.basename(storageService.generateFileKey('trees', file.mimetype)));
   },
 });
 
@@ -32,21 +19,18 @@ const memoryStorage = multer.memoryStorage();
 // Dynamic storage adapter: routes to memoryStorage when STORAGE_PROVIDER=supabase, else diskStorage
 const dynamicStorage = {
   _handleFile(req, file, cb) {
-    const provider = (config.storage && config.storage.provider) || 'local';
-    const targetStorage = provider === 'supabase' ? memoryStorage : diskStorage;
+    const targetStorage = storageService.isSupabase ? memoryStorage : diskStorage;
     targetStorage._handleFile(req, file, cb);
   },
   _removeFile(req, file, cb) {
-    const provider = (config.storage && config.storage.provider) || 'local';
-    const targetStorage = provider === 'supabase' ? memoryStorage : diskStorage;
+    const targetStorage = storageService.isSupabase ? memoryStorage : diskStorage;
     targetStorage._removeFile(req, file, cb);
   },
 };
 
 // File filter for allowed image MIME types
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-  if (allowedTypes.includes(file.mimetype.toLowerCase())) {
+  if (storageService.supportsPhotoType(file.mimetype)) {
     cb(null, true);
   } else {
     cb(

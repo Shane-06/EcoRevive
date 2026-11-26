@@ -1,5 +1,6 @@
 const identityRepository = require('../repositories/identity.repository');
 const treeHealthRepository = require('../repositories/treeHealth.repository');
+const storageService = require('./storage.service');
 const { withTransaction } = require('../config/db');
 const { generateTreeQrPayload } = require('../utils/qr');
 const {
@@ -110,8 +111,7 @@ class IdentityService {
     const currentHealth = latestHealth ? latestHealth.health_status : null;
     const healthHistory = healthHistoryRows.map((h) => {
       let photoRef = h.photo_reference || null;
-      // Privacy: Never expose private cloud storage keys or URLs through public responses
-      if (photoRef && (photoRef.startsWith('health/') || photoRef.startsWith('trees/'))) {
+      if (storageService.isPrivateReference(photoRef)) {
         photoRef = null;
       }
       return {
