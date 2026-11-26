@@ -1,19 +1,17 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { Compass } from 'lucide-react';
+import { Crosshair } from 'lucide-react';
 
 /**
  * Creates a Leaflet DivIcon for a verified tree marker.
  */
-function createTreeIcon(species) {
+function createTreeIcon() {
   return L.divIcon({
     className: 'custom-tree-pin',
     html: `
-      <div class="pin-circle" title="${species || 'Tree'}">
+      <div class="pin-circle">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 19V5" />
-          <path d="M5 12l7-7 7 7" />
-          <path d="M8 17l4-4 4 4" />
+          <path d="m12 3-5 7h2l-4 6h14l-4-6h2L12 3ZM12 16v5" />
         </svg>
       </div>
     `,
@@ -52,7 +50,7 @@ function createSelectedLocationIcon() {
 export default function MapView({
   trees = [],
   selectedLocation = null,
-  selectedTree = null,
+  focusLocation = null,
   onSelectLocation,
   onHoverLocation,
   onSelectTree,
@@ -64,7 +62,6 @@ export default function MapView({
   const mapInstanceRef = useRef(null);
   const treeLayerRef = useRef(null);
   const selectedPinLayerRef = useRef(null);
-  const isInternalMoveRef = useRef(false);
   const handlersRef = useRef({});
   handlersRef.current = { onSelectLocation, onHoverLocation, onViewportChange };
 
@@ -109,7 +106,7 @@ export default function MapView({
 
     // Handle Viewport Changes (Pan / Zoom)
     const handleViewportChange = () => {
-      if (!handlersRef.current.onViewportChange || isInternalMoveRef.current) return;
+      if (!handlersRef.current.onViewportChange) return;
       const bounds = map.getBounds();
       handlersRef.current.onViewportChange({
         minLat: parseFloat(bounds.getSouth().toFixed(6)),
@@ -131,6 +128,10 @@ export default function MapView({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (focusLocation) mapInstanceRef.current?.panTo([focusLocation.lat, focusLocation.lng], { animate: false });
+  }, [focusLocation]);
+
   // Render Tree Markers
   useEffect(() => {
     if (!treeLayerRef.current) return;
@@ -140,19 +141,23 @@ export default function MapView({
       if (typeof tree.latitude !== 'number' || typeof tree.longitude !== 'number') return;
 
       const marker = L.marker([tree.latitude, tree.longitude], {
-        icon: createTreeIcon(tree.species),
+        icon: createTreeIcon(),
+        title: tree.species || 'Verified tree',
       });
 
       const popupContent = document.createElement('div');
       popupContent.className = 'p-1 text-charcoal-900 text-xs space-y-1';
-      popupContent.innerHTML = `
-        <div class="font-bold text-forest-900 text-sm font-serif">${tree.species || 'Verified Tree'}</div>
-        <div class="text-charcoal-600 font-mono text-[11px]">${tree.treeId || 'ID Pending'}</div>
-        <div class="text-charcoal-500 text-[11px] font-mono">${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}</div>
-        <div class="inline-block mt-1 px-2 py-0.5 rounded bg-forest-50 border border-forest-200 text-forest-800 text-[10px] font-bold uppercase tracking-wider">
-          ${tree.status || 'Verified'}
-        </div>
-      `;
+      for (const [value, className] of [
+        [tree.species || 'Verified tree', 'font-bold text-forest-900 text-sm font-serif'],
+        [tree.treeId || 'ID Pending', 'text-charcoal-600 font-mono text-[11px]'],
+        [`${tree.latitude.toFixed(4)}, ${tree.longitude.toFixed(4)}`, 'text-charcoal-500 text-[11px] font-mono'],
+        [tree.status || 'Verified', 'inline-block mt-1 px-2 py-0.5 rounded bg-forest-50 text-forest-800 text-[10px] font-bold'],
+      ]) {
+        const detail = document.createElement('div');
+        detail.className = className;
+        detail.textContent = value;
+        popupContent.appendChild(detail);
+      }
 
       marker.bindPopup(popupContent);
 
@@ -175,7 +180,7 @@ export default function MapView({
     if (selectedLocation && typeof selectedLocation.lat === 'number' && typeof selectedLocation.lng === 'number') {
       const marker = L.marker([selectedLocation.lat, selectedLocation.lng], {
         icon: createSelectedLocationIcon(),
-        zIndexOffset: 1000,
+        zIndexOffset: -1000,
       });
 
       marker.bindPopup(`
@@ -190,60 +195,28 @@ export default function MapView({
     }
   }, [selectedLocation]);
 
-  // Center on Selected Tree or Selected Location if requested
+  // Center on the current assessment point at the current zoom.
   const handleRecenter = () => {
-    if (!mapInstanceRef.current) return;
-    const target = selectedLocation
-      ? [selectedLocation.lat, selectedLocation.lng]
-      : selectedTree
-      ? [selectedTree.latitude, selectedTree.longitude]
-      : center;
-    isInternalMoveRef.current = true;
-    mapInstanceRef.current.flyTo(target, 14, { duration: 1 });
-    setTimeout(() => {
-      isInternalMoveRef.current = false;
-    }, 1200);
+    const target = selectedLocation ? [selectedLocation.lat, selectedLocation.lng] : center;
+    mapInstanceRef.current?.panTo(target, { animate: false });
   };
 
   return (
-    <div className="relative w-full h-full min-h-[400px]">
+    <div className="relative w-full h-full">
       {/* The Leaflet map DOM node */}
       <div
         id="leaflet-map"
         data-testid="leaflet-map"
+        role="region"
+        aria-label="Interactive tree map"
         ref={mapContainerRef}
         className="w-full h-full"
       />
 
-      {/* Floating Map Controls Overlay */}
-      <div className="absolute top-3 right-3 z-[400] flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={handleRecenter}
-          title="Recenter Map"
-          className="p-2.5 rounded-xl bg-white/95 hover:bg-white text-charcoal-700 hover:text-forest-900 border border-warm-400 shadow-card backdrop-blur-sm transition-colors"
-        >
-          <Compass className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Map Information Bar Overlay */}
-      <div className="absolute bottom-3 left-3 z-[400] px-3.5 py-1.5 rounded-xl bg-white/95 border border-warm-400 shadow-card backdrop-blur-sm text-xs flex items-center gap-3 text-charcoal-700">
-        <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-forest-600" />
-          <span>
-            <strong className="text-charcoal-900 font-semibold">{trees.length}</strong> verified {trees.length === 1 ? 'tree' : 'trees'} in view
-          </span>
-        </div>
-        {selectedLocation && (
-          <div className="hidden sm:flex items-center gap-1 text-charcoal-500 border-l border-warm-300 pl-3 font-mono text-[11px]">
-            <span>Point:</span>
-            <span className="text-slate-800 font-semibold">
-              {selectedLocation.lat.toFixed(4)}, {selectedLocation.lng.toFixed(4)}
-            </span>
-          </div>
-        )}
-      </div>
+      <button type="button" onClick={handleRecenter} title="Recenter map" aria-label="Recenter map"
+        className="map-icon-button map-recenter-button">
+        <Crosshair size={19} aria-hidden="true" />
+      </button>
     </div>
   );
 }

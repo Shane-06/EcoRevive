@@ -33,7 +33,7 @@ describe('Frontend Foundation — Route Guards & Navigation Tests', () => {
 
   it('should render the public Map page on /map', () => {
     renderWithRouter('/map');
-    expect(screen.getByText(/Environmental Map & Information/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Environmental Map', level: 1 })).toBeInTheDocument();
   });
 
   it('should block unauthenticated access to /dashboard and redirect to /login', () => {

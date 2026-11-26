@@ -10,6 +10,7 @@ export default function EnvironmentPanel({
   loading = false,
   error = null,
   onRefresh,
+  compact = false,
 }) {
   if (loading && !environment) {
     return (
@@ -50,7 +51,7 @@ export default function EnvironmentPanel({
   return (
     <div data-testid="environment-panel" className="space-y-4">
       {/* Header bar */}
-      <div className="flex items-center justify-between">
+      {!compact && <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-forest-600" />
           <h2 className="font-serif font-bold text-charcoal-900 text-base">Environmental Assessment</h2>
@@ -65,9 +66,9 @@ export default function EnvironmentPanel({
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
         )}
-      </div>
+      </div>}
 
-      {location && (
+      {!compact && location && (
         <div className="px-3.5 py-1.5 rounded-xl bg-warm-100 border border-warm-300 text-[11px] font-mono text-charcoal-600 flex items-center justify-between">
           <span className="text-charcoal-500 font-sans">Coordinates:</span>
           <span className="font-semibold text-charcoal-900">
@@ -78,7 +79,7 @@ export default function EnvironmentPanel({
 
       {/* Atmospheric Weather Section */}
       <div className="p-5 rounded-2xl bg-white border border-warm-400 space-y-3.5 shadow-card">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="w-4 h-4 text-forest-700" />
             <h3 className="font-semibold text-charcoal-900 text-sm">Atmospheric Weather</h3>
@@ -117,7 +118,7 @@ export default function EnvironmentPanel({
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-4'}`}>
               <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] text-charcoal-500">
                   <Thermometer className="w-3.5 h-3.5 text-forest-700" />
@@ -206,7 +207,7 @@ export default function EnvironmentPanel({
 
           return (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-forest-700" />
                   <h3 className="font-semibold text-charcoal-900 text-sm">Soil Properties (0–5cm)</h3>
@@ -262,7 +263,7 @@ export default function EnvironmentPanel({
                   {soil.metadata?.sourceLocation && !isRegional && <p className="text-xs text-charcoal-500">Modeled sample: {soil.metadata.sourceLocation.latitude.toFixed(5)}, {soil.metadata.sourceLocation.longitude.toFixed(5)}</p>}
                   {soil.metadata?.attribution && <a href={soil.metadata.attributionUrl} className="text-xs text-forest-700 underline" target="_blank" rel="noreferrer">{soil.metadata.attribution}</a>}
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-3'}`}>
                     <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                       <div className="text-[11px] text-charcoal-500">
                         {isRegional ? 'Regional pH' : 'Topsoil pH'}

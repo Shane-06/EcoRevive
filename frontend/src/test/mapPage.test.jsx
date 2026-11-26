@@ -97,7 +97,7 @@ describe('Milestone 14 — MapPage End-to-End Integration Tests', () => {
   it('should render the MapPage with title, search bar, and map container', async () => {
     render(<MapPage />);
 
-    expect(screen.getByText('Environmental Map & Information')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Environmental Map', level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId('leaflet-map')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Lat/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Lng/i)).toBeInTheDocument();

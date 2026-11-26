@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { MapPin, Sparkles, Cloud, TreePine, Navigation, LocateFixed, Search } from 'lucide-react';
+import { Cloud, Crosshair, Leaf, LocateFixed, MapPin, MousePointer2, Navigation, RefreshCw, Search, Sprout, TreePine } from 'lucide-react';
 import MapView from '../components/map/MapView';
 import TreeDetailCard from '../components/map/TreeDetailCard';
 import EnvironmentPanel from '../components/environment/EnvironmentPanel';
@@ -9,9 +9,16 @@ import mapService from '../services/map.service';
 import environmentService, { environmentBucket } from '../services/environment.service';
 import speciesService from '../services/species.service';
 import suitabilityService from '../services/suitability.service';
+import './MapPage.css';
 
 const DEFAULT_CENTER = { lat: 30.65, lng: 76.78 };
+const MAP_CENTER = [DEFAULT_CENTER.lat, DEFAULT_CENTER.lng];
 const DEBOUNCE_MS = 300;
+const ANALYSIS_TABS = [
+  { id: 'environment', label: 'Environment', Icon: Cloud },
+  { id: 'suitability', label: 'Suitability', Icon: Sprout },
+  { id: 'species', label: 'Species', Icon: Leaf },
+];
 
 /**
  * Milestone 14: Frontend Map & Environmental Information Experience.
@@ -19,6 +26,8 @@ const DEBOUNCE_MS = 300;
 export default function MapPage() {
   // Map and Trees State
   const [trees, setTrees] = useState([]);
+  const [viewportStatus, setViewportStatus] = useState('loading');
+  const [focusLocation, setFocusLocation] = useState(null);
   const [selectedTree, setSelectedTree] = useState(null);
   const [selectedLocation, setSelectedLocation] = useState(DEFAULT_CENTER);
   const [activeTab, setActiveTab] = useState('environment'); // 'environment' | 'suitability' | 'species'
@@ -47,7 +56,7 @@ export default function MapPage() {
   const [suitabilityError, setSuitabilityError] = useState(null);
 
   // Refs for request lifecycle, debounce, and stale protection
-  const lastViewportRef = useRef(null);
+  const viewportRequestIdRef = useRef(0);
   const hasInitializedRef = useRef(false);
   const debounceTimerRef = useRef(null);
   const envRequestIdRef = useRef(0);
@@ -214,7 +223,8 @@ export default function MapPage() {
 
   // 4. Handle Viewport Change (Fetch verified trees in bounding box)
   const handleViewportChange = useCallback(async (bounds) => {
-    lastViewportRef.current = bounds;
+    const requestId = ++viewportRequestIdRef.current;
+    setViewportStatus('loading');
     try {
       const data = await mapService.getTreesInViewport({
         minLat: bounds.minLat,
@@ -224,9 +234,11 @@ export default function MapPage() {
         page: 1,
         pageSize: 50,
       });
+      if (!mountedRef.current || requestId !== viewportRequestIdRef.current) return;
       setTrees(data?.trees || []);
+      setViewportStatus('ready');
     } catch {
-      // Retain viewport trees silently on transient errors
+      if (mountedRef.current && requestId === viewportRequestIdRef.current) setViewportStatus('unavailable');
     }
   }, []);
 
@@ -308,117 +320,102 @@ export default function MapPage() {
       return;
     }
 
-    setCoordError(null);
-    const coords = { lat, lng };
-    selectionLockedRef.current = true;
-    setSelectionLocked(true);
-    setSelectedLocation(coords);
-    setSelectedTree(null);
+    assessCoordinates({ lat, lng });
+  };
 
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+  const assessCoordinates = (coords) => {
+    clearTimeout(debounceTimerRef.current);
+    selectionLockedRef.current = true;
+    hoverKeyRef.current = null;
+    setSelectionLocked(true);
+    setActiveTab('environment');
+    setSelectedLocation(coords);
+    setFocusLocation(coords);
+    setSelectedTree(null);
+    setInputLat(String(coords.lat));
+    setInputLng(String(coords.lng));
+    setCoordError(null);
     triggerAssessment(coords, selectedSpecies);
   };
 
+  const displayedLocation = activeTab === 'environment' ? environment?.location : null;
+  const analysisLatitude = displayedLocation?.latitude ?? selectedLocation.lat;
+  const analysisLongitude = displayedLocation?.longitude ?? selectedLocation.lng;
+
   return (
-    <div className="space-y-5">
-      {/* Top Header & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white border border-warm-400 shadow-card">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-forest-50 border border-forest-200 text-forest-800 flex items-center justify-center">
-              <MapPin className="w-4 h-4" />
+    <div className="map-page">
+      <header className="map-masthead">
+        <img src={`${import.meta.env.BASE_URL}map-canopy.jpg`} alt="" className="map-masthead-photo" />
+        <div className="map-masthead-copy">
+          <h1>Environmental Map</h1>
+          <p>Explore verified trees and assess local weather, soil, and planting suitability.</p>
+        </div>
+      </header>
+
+      <div className="map-workspace">
+        <div className="map-primary">
+          <section className="map-frame" aria-label="Tree map and coordinates">
+            <form onSubmit={handleCoordinateSubmit} className="map-coordinate-form" aria-label="Assess coordinates">
+              <label>
+                <span>Latitude</span>
+                <input type="text" inputMode="decimal" placeholder="Lat (e.g. 30.65)" value={inputLat}
+                  onChange={(event) => setInputLat(event.target.value)} aria-describedby={coordError ? 'map-coordinate-error' : undefined} />
+              </label>
+              <label>
+                <span>Longitude</span>
+                <input type="text" inputMode="decimal" placeholder="Lng (e.g. 76.78)" value={inputLng}
+                  onChange={(event) => setInputLng(event.target.value)} aria-describedby={coordError ? 'map-coordinate-error' : undefined} />
+              </label>
+              <div className="map-coordinate-actions">
+                <button type="submit" className="map-assess-button">
+                  <Search size={16} aria-hidden="true" /> Assess
+                </button>
+                <button type="button" className="map-icon-button" title="Reset to Chandigarh" aria-label="Reset to Chandigarh"
+                  onClick={() => assessCoordinates({ ...DEFAULT_CENTER })}>
+                  <LocateFixed size={18} aria-hidden="true" />
+                </button>
+              </div>
+              {coordError && <p id="map-coordinate-error" className="map-coordinate-error" role="alert">{coordError}</p>}
+            </form>
+
+            <div className="map-stage">
+              <MapView
+                trees={trees}
+                selectedLocation={selectedLocation}
+                focusLocation={focusLocation}
+                onSelectLocation={handleSelectLocation}
+                onHoverLocation={handleHoverLocation}
+                onSelectTree={handleSelectTree}
+                onViewportChange={handleViewportChange}
+                center={MAP_CENTER}
+                zoom={12}
+              />
             </div>
-            <h1 className="text-xl font-bold font-serif text-charcoal-900 tracking-tight">
-              Environmental Map & Information
-            </h1>
-          </div>
-          <p className="text-xs text-charcoal-600 mt-1 max-w-xl">
-            Explore verified tree specimens, inspect atmospheric weather and ISRIC soil properties, and evaluate deterministic species suitability.
-          </p>
-        </div>
 
-        {/* Manual Coordinates Search Form */}
-        <form onSubmit={handleCoordinateSubmit} className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              placeholder="Lat (e.g. 30.65)"
-              value={inputLat}
-              onChange={(e) => setInputLat(e.target.value)}
-              className="w-24 sm:w-28 px-3 py-1.5 rounded-xl bg-warm-50 border border-warm-400 text-xs text-charcoal-900 font-mono focus:outline-none focus:border-forest-700"
-            />
-            <input
-              type="text"
-              placeholder="Lng (e.g. 76.78)"
-              value={inputLng}
-              onChange={(e) => setInputLng(e.target.value)}
-              className="w-24 sm:w-28 px-3 py-1.5 rounded-xl bg-warm-50 border border-warm-400 text-xs text-charcoal-900 font-mono focus:outline-none focus:border-forest-700"
-            />
-          </div>
-          <button
-            type="submit"
-            className="py-1.5 px-3.5 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-subtle"
-          >
-            <Search className="w-3.5 h-3.5 text-forest-200" />
-            <span>Assess</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-              selectionLockedRef.current = true;
-              setSelectionLocked(true);
-              setSelectedLocation(DEFAULT_CENTER);
-              setSelectedTree(null);
-              setInputLat(String(DEFAULT_CENTER.lat));
-              setInputLng(String(DEFAULT_CENTER.lng));
-              setCoordError(null);
-              triggerAssessment(DEFAULT_CENTER, selectedSpecies);
-            }}
-            title="Reset to Chandigarh Baseline"
-            className="p-1.5 rounded-xl bg-warm-200 hover:bg-warm-300 text-charcoal-700 border border-warm-300 transition-colors"
-          >
-            <LocateFixed className="w-4 h-4" />
-          </button>
-        </form>
-      </div>
+            <div className="map-legend" aria-label="Map legend">
+              <div className="map-legend-items">
+                <span><i className="map-legend-tree"><TreePine size={12} aria-hidden="true" /></i> Verified tree</span>
+                <span><i className="map-legend-point"><Crosshair size={12} aria-hidden="true" /></i> Assessment point</span>
+              </div>
+              <span className="map-viewport-status" role="status">
+                {viewportStatus === 'loading' && 'Loading trees…'}
+                {viewportStatus === 'unavailable' && 'Tree data unavailable'}
+                {viewportStatus === 'ready' && `${trees.length} ${trees.length === 1 ? 'tree' : 'trees'} in view`}
+              </span>
+            </div>
+          </section>
 
-      {coordError && (
-        <div className="p-3 rounded-xl bg-[#fdf2f2] border border-[#f5c6c6] text-[#7a1f1f] text-xs flex items-center gap-2 shadow-subtle">
-          <span className="font-semibold">Input Error:</span> {coordError}
-        </div>
-      )}
-
-      {/* Main Grid: Map (Left) + Information Panels (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Map View Column */}
-        <div className="lg:col-span-7 flex flex-col space-y-4">
-          <div className="h-[460px] lg:h-[640px] w-full rounded-2xl overflow-hidden border border-warm-400 shadow-card bg-warm-200">
-            <MapView
-              trees={trees}
-              selectedLocation={selectedLocation}
-              selectedTree={selectedTree}
-              onSelectLocation={handleSelectLocation}
-              onHoverLocation={handleHoverLocation}
-              onSelectTree={handleSelectTree}
-              onViewportChange={handleViewportChange}
-              center={[DEFAULT_CENTER.lat, DEFAULT_CENTER.lng]}
-              zoom={12}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3 text-xs text-charcoal-600">
-            <span>{selectionLocked ? 'Selected location locked. Click the map to assess another place.' : 'Hover to preview; click to select and keep a location.'}</span>
-            {selectionLocked && <button type="button" className="shrink-0 rounded-lg border border-warm-400 bg-white px-3 py-1.5 text-forest-900" onClick={() => {
+          <div className="map-interaction-hint">
+            <p><MousePointer2 size={15} aria-hidden="true" />
+              {selectionLocked ? 'Selected location locked. Choose another point to update.' : 'Select a point on the map to assess it.'}
+            </p>
+            {selectionLocked && <button type="button" className="map-resume-button" onClick={() => {
               selectionLockedRef.current = false;
               setSelectionLocked(false);
               hoverKeyRef.current = null;
             }}>Resume hover preview</button>}
           </div>
 
-          {/* Selected Tree Detail Card (If active) */}
           {selectedTree && (
             <TreeDetailCard
               tree={selectedTree}
@@ -428,56 +425,36 @@ export default function MapPage() {
           )}
         </div>
 
-        {/* Information & Analysis Column */}
-        <div className="lg:col-span-5 flex flex-col space-y-4">
-          {/* Navigation Tabs */}
-          <div className="flex rounded-xl bg-warm-200/90 border border-warm-300 p-1 shadow-subtle">
-            <button
-              type="button"
-              onClick={() => setActiveTab('environment')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeTab === 'environment'
-                  ? 'bg-white text-forest-900 shadow-subtle'
-                  : 'text-charcoal-600 hover:text-charcoal-900'
-              }`}
-            >
-              <Cloud className="w-3.5 h-3.5" />
-              <span>Environment</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('suitability')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeTab === 'suitability'
-                  ? 'bg-white text-forest-900 shadow-subtle'
-                  : 'text-charcoal-600 hover:text-charcoal-900'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Suitability</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('species')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeTab === 'species'
-                  ? 'bg-white text-forest-900 shadow-subtle'
-                  : 'text-charcoal-600 hover:text-charcoal-900'
-              }`}
-            >
-              <TreePine className="w-3.5 h-3.5" />
-              <span>Species ({speciesList.length})</span>
-            </button>
+        <aside className="map-analysis" aria-labelledby="map-analysis-title">
+          <div className="map-analysis-heading">
+            <div>
+              <h2 id="map-analysis-title">Site analysis</h2>
+              <p><MapPin size={14} aria-hidden="true" /> {analysisLatitude.toFixed(4)}, {analysisLongitude.toFixed(4)}</p>
+            </div>
+            {activeTab === 'environment' && (
+              <button type="button" className="map-icon-button" title="Refresh environmental metrics" aria-label="Refresh environmental metrics"
+                onClick={() => fetchEnvironment(selectedLocation, true)}>
+                <RefreshCw size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          {/* Tab Content Panels */}
-          <div className="space-y-4">
+          <div className="map-analysis-tabs" role="group" aria-label="Site analysis views">
+            {ANALYSIS_TABS.map(({ id, label, Icon }) => (
+              <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}>
+                <Icon size={15} aria-hidden="true" /> {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="map-analysis-content">
             {activeTab === 'environment' && (
               <EnvironmentPanel
                 environment={environment}
                 loading={envLoading}
                 error={envError}
                 onRefresh={() => fetchEnvironment(selectedLocation, true)}
+                compact
               />
             )}
 
@@ -531,7 +508,7 @@ export default function MapPage() {
               </div>
             )}
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );
