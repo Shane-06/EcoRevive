@@ -29,7 +29,9 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const userData = await login({ email: email.trim(), password });
-      const targetRoute = resolvePostLoginRedirect(userData?.role, location.state?.from?.pathname);
+      const from = location.state?.from;
+      const requestedRoute = from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : undefined;
+      const targetRoute = resolvePostLoginRedirect(userData?.role, requestedRoute);
       navigate(targetRoute, { replace: true });
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');

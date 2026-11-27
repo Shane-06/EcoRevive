@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import AppRoutes from '../routes/AppRoutes';
@@ -8,6 +8,7 @@ import { STORAGE_KEYS, ROLES } from '../utils/constants';
 import treeService from '../services/tree.service';
 import verificationService from '../services/verification.service';
 import identityService from '../services/identity.service';
+import { apiClient } from '../api/client';
 
 describe('Milestone 15 — Route Guards & Access Control Tests', () => {
   beforeEach(() => {
@@ -108,5 +109,31 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
     renderWithRouter('/admin/verifications');
 
     expect(await screen.findByText('Coordinator Verification Hub')).toBeInTheDocument();
+  });
+
+  it('opens a saved admin queue filter after sign-in, highlights Verifications, and offers sign-out without a Home link', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { token: 'mock-admin-jwt', user: { id: 'a1', name: 'Admin Sarah', role: ROLES.ADMIN } },
+    });
+    const queue = vi.spyOn(verificationService, 'getReviewQueue').mockResolvedValue({
+      trees: [],
+      pagination: { total: 11, page: 2, pageSize: 10, totalPages: 2 },
+    });
+
+    renderWithRouter('/admin?status=Rejected&page=2');
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'admin@ecorevive.test' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
+
+    const adminNavigation = await screen.findByRole('navigation', { name: 'Admin navigation' });
+    expect(screen.queryByRole('link', { name: 'Home', exact: true })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'EcoRevive admin overview' })).toHaveAttribute('href', '/admin/dashboard');
+    expect(within(adminNavigation).getByRole('link', { name: 'Verifications' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('button', { name: 'Rejected', pressed: true })).toBeInTheDocument();
+    expect(queue).toHaveBeenCalledWith({ status: 'Rejected', page: 2, pageSize: 10 }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign In to EcoRevive' })).toBeInTheDocument();
+    expect(storage.getItem(STORAGE_KEYS.TOKEN)).toBeNull();
   });
 });

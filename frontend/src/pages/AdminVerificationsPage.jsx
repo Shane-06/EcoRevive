@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import AdminHeader from '../components/admin/AdminHeader';
 import VerificationQueue from '../components/admin/VerificationQueue';
 import VerificationModal from '../components/admin/VerificationModal';
@@ -70,11 +69,8 @@ export default function AdminVerificationsPage() {
       <AdminHeader
         title="Coordinator Verification Hub"
         description="Review planting locations and field photos before issuing permanent Tree IDs."
-      >
-        <Link to="/admin/dashboard" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/35 bg-forest-950/50 px-3.5 text-sm font-semibold text-white hover:bg-forest-950 focus-visible:outline-forest-200">
-          <ArrowLeft size={16} aria-hidden="true" /> Dashboard
-        </Link>
-      </AdminHeader>
+        compact
+      />
 
       {/* Verification Queue Component */}
       <VerificationQueue

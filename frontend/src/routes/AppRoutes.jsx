@@ -1,6 +1,7 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import AuthLayout from '../layouts/AuthLayout';
+import AdminLayout from '../layouts/AdminLayout';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
 import { ROLES } from '../utils/constants';
@@ -73,6 +74,11 @@ export function DashboardRoute() {
   return <DashboardPage />;
 }
 
+function AdminQueueRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/admin/verifications', search, hash }} replace />;
+}
+
 export default function AppRoutes() {
   return (
     <>
@@ -81,6 +87,14 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AuthLayout />}>
         <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute><RoleRoute allowedRoles={[ROLES.ADMIN]} /></ProtectedRoute>}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminQueueRedirect />} />
+          <Route path="verifications" element={<AdminVerificationsPage />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+        </Route>
       </Route>
 
       {/* Main Application Layout */}
@@ -134,19 +148,6 @@ export default function AppRoutes() {
           }
         >
           <Route path="/monitor" element={<MonitorPage />} />
-        </Route>
-
-        {/* Authenticated Admin Routes */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/admin" element={<AdminVerificationsPage />} />
-          <Route path="/admin/verifications" element={<AdminVerificationsPage />} />
-          <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
         </Route>
 
         {/* 404 Catch-All Route */}
