@@ -196,7 +196,7 @@ export default function HomePage() {
       </section>
 
       {/* The 9-Stage Plantation Lifecycle - Connected Process */}
-      <section className="space-y-8">
+      <section id="plantation-lifecycle" className="scroll-mt-24 space-y-8">
         <div className="max-w-2xl space-y-2">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-800 uppercase tracking-wider">
             <Activity className="w-3.5 h-3.5" />

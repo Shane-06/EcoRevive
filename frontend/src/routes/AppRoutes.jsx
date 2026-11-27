@@ -78,9 +78,8 @@ export default function AppRoutes() {
     <>
       <ScrollToTop />
       <Routes>
-      {/* Auth Layout Routes */}
+      <Route path="/login" element={<LoginPage />} />
       <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
