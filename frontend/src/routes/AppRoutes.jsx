@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useMatch } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import AdminLayout from '../layouts/AdminLayout';
@@ -79,6 +79,23 @@ function AdminQueueRedirect() {
   return <Navigate to={{ pathname: '/admin/verifications', search, hash }} replace />;
 }
 
+function ResourceLayout() {
+  const { isAuthenticated, user, loading } = useAuth();
+  const { search, hash } = useLocation();
+  const isMap = useMatch('/map');
+
+  if (loading) {
+    return <LoadingSpinner fullScreen message="Checking authentication session..." />;
+  }
+
+  if (isAuthenticated && user?.role === ROLES.ADMIN) {
+    const pathname = isMap ? '/admin/map' : '/admin/ecoguide';
+    return <Navigate to={{ pathname, search, hash }} replace />;
+  }
+
+  return <MainLayout />;
+}
+
 export default function AppRoutes() {
   return (
     <>
@@ -99,11 +116,23 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
+      <Route element={<ResourceLayout />}>
+        <Route path="/map" element={<MapPage />} />
+        <Route
+          element={
+            <ProtectedRoute>
+              <RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/ecoguide" element={<EcoGuidePage />} />
+        </Route>
+      </Route>
+
       {/* Main Application Layout */}
       <Route element={<MainLayout />}>
         {/* Public Routes */}
         <Route path="/" element={<RootRoute />} />
-        <Route path="/map" element={<MapPage />} />
         <Route path="/tree/:treeId" element={<PublicTreeProfilePage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
@@ -129,7 +158,7 @@ export default function AppRoutes() {
           <Route path="/trees" element={<PlantationPage />} />
         </Route>
 
-        {/* Authenticated All-User Routes (Rewards & EcoGuide) */}
+        {/* Authenticated All-User Rewards Route */}
         <Route
           element={
             <ProtectedRoute>
@@ -138,7 +167,6 @@ export default function AppRoutes() {
           }
         >
           <Route path="/rewards" element={<RewardsPage />} />
-          <Route path="/ecoguide" element={<EcoGuidePage />} />
         </Route>
 
         {/* Authenticated Caretaker Routes */}

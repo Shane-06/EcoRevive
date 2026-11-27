@@ -8,6 +8,9 @@ export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const isAdmin = isAuthenticated && user?.role === ROLES.ADMIN;
+  const mapPath = isAdmin ? '/admin/map' : '/map';
+  const ecoGuidePath = isAdmin ? '/admin/ecoguide' : '/ecoguide';
 
   const handleLogout = () => {
     logout();
@@ -77,7 +80,7 @@ export default function Navbar() {
             <NavLink to="/" className={navLinkClass} end>
               Home
             </NavLink>
-            <NavLink to="/map" className={navLinkClass}>
+            <NavLink to={mapPath} className={navLinkClass}>
               <span className="flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-forest-700" /> Map
               </span>
@@ -85,7 +88,7 @@ export default function Navbar() {
 
             {isAuthenticated && (
               <>
-                <NavLink to="/ecoguide" className={navLinkClass}>
+                <NavLink to={ecoGuidePath} className={navLinkClass}>
                   <span className="flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-emerald-600" /> EcoGuide
                   </span>
@@ -119,7 +122,7 @@ export default function Navbar() {
                   </NavLink>
                 )}
 
-                {user?.role === ROLES.ADMIN && (
+                {isAdmin && (
                   <>
                     <NavLink to="/admin" className={navLinkClass} end>
                       <span className="flex items-center gap-1.5">
@@ -191,13 +194,13 @@ export default function Navbar() {
           <NavLink to="/" className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)} end>
             Home
           </NavLink>
-          <NavLink to="/map" className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)}>
+          <NavLink to={mapPath} className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)}>
             <MapPin className="w-4 h-4 text-forest-700" /> Map
           </NavLink>
 
           {isAuthenticated && (
             <>
-              <NavLink to="/ecoguide" className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)}>
+              <NavLink to={ecoGuidePath} className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)}>
                 <Sparkles className="w-4 h-4 text-emerald-600" /> EcoGuide
               </NavLink>
 
@@ -221,7 +224,7 @@ export default function Navbar() {
                 </NavLink>
               )}
 
-              {user?.role === ROLES.ADMIN && (
+              {isAdmin && (
                 <>
                   <NavLink to="/admin" className={mobileNavLinkClass} onClick={() => setMobileMenuOpen(false)} end>
                     <Shield className="w-4 h-4 text-purple-700" /> Verifications

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import AppRoutes from '../routes/AppRoutes';
 import { AuthProvider } from '../context/AuthContext';
@@ -14,6 +14,18 @@ import speciesService from '../services/species.service';
 import suitabilityService from '../services/suitability.service';
 import { apiClient } from '../api/client';
 
+function CurrentResourceLocation() {
+  const { pathname, search, hash } = useLocation();
+  return <span data-testid="resource-location" hidden>{pathname}{search}{hash}</span>;
+}
+
+function mockMapData() {
+  vi.spyOn(mapService, 'getTreesInViewport').mockResolvedValue({ trees: [] });
+  vi.spyOn(speciesService, 'getSpeciesCatalog').mockResolvedValue({ species: [] });
+  vi.spyOn(environmentService, 'getEnvironment').mockResolvedValue({});
+  vi.spyOn(suitabilityService, 'assessSuitability').mockResolvedValue({});
+}
+
 describe('Milestone 15 — Route Guards & Access Control Tests', () => {
   beforeEach(() => {
     storage.clear();
@@ -25,6 +37,7 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
       <MemoryRouter initialEntries={[initialRoute]}>
         <AuthProvider>
           <AppRoutes />
+          <CurrentResourceLocation />
         </AuthProvider>
       </MemoryRouter>
     );
@@ -145,10 +158,7 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
     storage.setItem(STORAGE_KEYS.TOKEN, 'mock-admin-jwt');
     storage.setItem(STORAGE_KEYS.USER, { id: 'a1', name: 'Admin Sarah', role: ROLES.ADMIN });
     vi.spyOn(verificationService, 'getReviewQueue').mockResolvedValue({ trees: [] });
-    vi.spyOn(mapService, 'getTreesInViewport').mockResolvedValue({ trees: [] });
-    vi.spyOn(speciesService, 'getSpeciesCatalog').mockResolvedValue({ species: [] });
-    vi.spyOn(environmentService, 'getEnvironment').mockResolvedValue({});
-    vi.spyOn(suitabilityService, 'assessSuitability').mockResolvedValue({});
+    mockMapData();
 
     renderWithRouter('/admin/verifications');
     const navigation = await screen.findByRole('navigation', { name: 'Admin navigation' });
@@ -164,6 +174,23 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
     expect(ecoGuideLink).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('ecoguide-input')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Admin navigation' })).toBe(navigation);
+    expect(screen.queryByRole('link', { name: 'Home', exact: true })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/map', 'Map', 'Environmental Map'],
+    ['/ecoguide', 'EcoGuide', 'EcoGuide Assistant'],
+  ])('redirects an admin from %s to the workspace while preserving the link', async (oldPath, label, heading) => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-admin-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'a1', name: 'Admin Sarah', role: ROLES.ADMIN });
+    mockMapData();
+    const suffix = '?from=bookmark#section';
+    renderWithRouter(oldPath + suffix);
+
+    const navigation = await screen.findByRole('navigation', { name: 'Admin navigation' });
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(within(navigation).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('resource-location')).toHaveTextContent(`/admin${oldPath}${suffix}`);
     expect(screen.queryByRole('link', { name: 'Home', exact: true })).not.toBeInTheDocument();
   });
 
