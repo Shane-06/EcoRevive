@@ -12,7 +12,7 @@ export const verificationService = {
    * @param {number} [params.pageSize=20]
    * @returns {Promise<{ trees: Array<object>, pagination: object }>}
    */
-  async getReviewQueue({ status, page = 1, pageSize = 20 } = {}) {
+  async getReviewQueue({ status, page = 1, pageSize = 20 } = {}, { signal } = {}) {
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
@@ -22,7 +22,8 @@ export const verificationService = {
       params.append('status', status);
     }
 
-    const response = await apiClient.get(`/admin/verifications?${params.toString()}`);
+    const endpoint = `/admin/verifications?${params.toString()}`;
+    const response = signal ? await apiClient.get(endpoint, { signal }) : await apiClient.get(endpoint);
     return response.data;
   },
 

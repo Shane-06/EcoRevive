@@ -1,10 +1,11 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import VerificationQueue from '../components/admin/VerificationQueue';
 import VerificationModal from '../components/admin/VerificationModal';
 import verificationService from '../services/verification.service';
 import { apiClient } from '../api/client';
+import AdminVerificationsPage from '../pages/AdminVerificationsPage';
 
 describe('Milestone 15 — Admin Verification Workflow Tests', () => {
   const mockQueueTrees = [
@@ -35,6 +36,28 @@ describe('Milestone 15 — Admin Verification Workflow Tests', () => {
   });
 
   describe('VerificationQueue', () => {
+    it('sends one request per filter and ignores a late response from the previous filter', async () => {
+      let finishPending;
+      const pending = new Promise((resolve) => { finishPending = resolve; });
+      const verified = { ...mockQueueTrees[1], status: 'Verified' };
+      const getQueue = vi.spyOn(verificationService, 'getReviewQueue').mockImplementation(({ status }) => {
+        if (status === 'Pending') return pending;
+        return Promise.resolve({ trees: status === 'Verified' ? [verified] : [] });
+      });
+
+      render(<MemoryRouter><AdminVerificationsPage /></MemoryRouter>);
+      await screen.findByTestId('empty-queue-notice');
+      fireEvent.click(screen.getByTestId('queue-filter-pending'));
+      fireEvent.click(screen.getByTestId('queue-filter-verified'));
+      await screen.findByTestId('queue-row-tree-under-review');
+
+      await act(async () => { finishPending({ trees: [mockQueueTrees[0]] }); });
+      expect(getQueue.mock.calls.map(([params]) => params.status)).toEqual(['All', 'Pending', 'Verified']);
+      expect(getQueue.mock.calls[1][1].signal.aborted).toBe(true);
+      expect(screen.queryByTestId('queue-row-tree-pending')).not.toBeInTheDocument();
+      expect(screen.getByTestId('queue-filter-verified')).toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('should render review queue rows and status filter tabs', () => {
       render(
         <VerificationQueue

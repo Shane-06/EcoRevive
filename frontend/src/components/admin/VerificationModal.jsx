@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, CheckCircle2, AlertOctagon, Clock, Eye, Shield, Calendar, MapPin, User, QrCode, AlertCircle } from 'lucide-react';
+import { X, CheckCircle2, AlertOctagon, Clock, Eye, Leaf, Calendar, MapPin, User, QrCode, AlertCircle, Image } from 'lucide-react';
 import LoadingSpinner from '../common/LoadingSpinner';
 import ErrorAlert from '../common/ErrorAlert';
 import verificationService from '../../services/verification.service';
@@ -14,10 +14,21 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
   const [actionError, setActionError] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [validationError, setValidationError] = useState(null);
-  const [approvedIdentity, setApprovedIdentity] = useState(null);
   const [photoUrl, setPhotoUrl] = useState(null);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [photoError, setPhotoError] = useState(null);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => {
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+      else dialog.removeAttribute('open');
+    };
+  }, []);
 
   if (!currentTree) return null;
 
@@ -54,7 +65,6 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
     try {
       const result = await verificationService.approveVerification(currentTree.id);
       const treeId = result.identity?.treeId || result.tree?.treeId;
-      setApprovedIdentity(treeId);
       const updated = {
         ...currentTree,
         status: result.tree?.status || 'Verified',
@@ -98,34 +108,37 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
   };
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       data-testid="verification-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      aria-labelledby="verification-dialog-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose?.();
+      }}
+      className="fixed inset-0 z-50 m-auto w-[calc(100%_-_1.5rem)] max-w-3xl overflow-hidden rounded-2xl border border-forest-100 bg-warm-50 p-0 text-charcoal-900 shadow-modal backdrop:bg-forest-950/65 backdrop:backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-warm-400 shadow-modal overflow-hidden max-h-[90vh] flex flex-col">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between p-5 sm:p-6 border-b border-warm-300 bg-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 flex items-center justify-center">
-              <Shield className="w-4 h-4" />
-            </div>
+      <div className="flex max-h-[88dvh] flex-col">
+        <div className="flex shrink-0 items-start justify-between gap-3 bg-[#153a29] px-4 py-4 text-white sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-forest-100"><Leaf size={20} aria-hidden="true" /></div>
             <div>
-              <h3 className="font-serif font-bold text-charcoal-900 text-base">Verification Inspection</h3>
-              <p className="text-[11px] font-mono text-charcoal-500">UUID: {currentTree.id}</p>
+              <h2 id="verification-dialog-title" className="font-serif text-2xl font-semibold leading-tight">Verification inspection</h2>
+              <p className="mt-0.5 text-sm text-forest-100">{currentTree.species}</p>
             </div>
           </div>
           <button
             type="button"
             data-testid="close-modal-btn"
+            aria-label="Close inspection"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-charcoal-500 hover:text-charcoal-900 hover:bg-warm-200 transition-colors"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-forest-100 hover:bg-white/15 focus-visible:outline-forest-200"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Modal Scrollable Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">
           {actionError && (
             <ErrorAlert
               title="Verification Action Error"
@@ -133,104 +146,79 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
             />
           )}
 
-          {/* Plantation Details Summary */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
-              <span className="text-charcoal-500">Species</span>
-              <div className="font-serif font-bold text-charcoal-900 text-sm">{currentTree.species}</div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
-              <span className="text-charcoal-500">Status</span>
-              <div className="font-bold text-sm flex items-center gap-1.5">
-                {currentTree.status === 'Verified' && <CheckCircle2 className="w-4 h-4 text-forest-700" />}
-                {currentTree.status === 'Under Review' && <Eye className="w-4 h-4 text-blue-700" />}
-                {currentTree.status === 'Pending' && <Clock className="w-4 h-4 text-amber-700" />}
-                {currentTree.status === 'Rejected' && <AlertOctagon className="w-4 h-4 text-rose-700" />}
-                <span className="text-charcoal-900">{currentTree.status}</span>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-forest-100 bg-white p-4 text-sm">
+              <div>
+                <dt className="text-xs text-charcoal-600">Status</dt>
+                <dd className="mt-1 font-semibold text-forest-900">{currentTree.status}</dd>
               </div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
-              <span className="text-charcoal-500 flex items-center gap-1">
-                <User className="w-3.5 h-3.5 text-charcoal-400" /> Contributor
-              </span>
-              <div className="font-medium text-charcoal-800">{currentTree.contributor?.name || 'Contributor User'}</div>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
-              <span className="text-charcoal-500 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-charcoal-400" /> Planted Date
-              </span>
-              <div className="font-mono text-charcoal-800">{currentTree.plantedOn}</div>
-            </div>
-
-            <div className="col-span-1 sm:col-span-2 p-3.5 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
-              <span className="text-charcoal-500 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-slate-700" /> Geographic Coordinates
-              </span>
-              <div className="font-mono text-charcoal-800 text-xs">
-                Latitude: {currentTree.latitude?.toFixed(6)}°N | Longitude: {currentTree.longitude?.toFixed(6)}°E
+              <div>
+                <dt className="flex items-center gap-1 text-xs text-charcoal-600"><User size={13} aria-hidden="true" /> Contributor</dt>
+                <dd className="mt-1 break-words">{currentTree.contributor?.name || 'Anonymous'}</dd>
               </div>
-            </div>
+              <div>
+                <dt className="flex items-center gap-1 text-xs text-charcoal-600"><Calendar size={13} aria-hidden="true" /> Planted</dt>
+                <dd className="mt-1">{currentTree.plantedOn}</dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="flex items-center gap-1 text-xs text-charcoal-600"><MapPin size={13} aria-hidden="true" /> Latitude, longitude</dt>
+                <dd className="mt-1 font-mono text-xs">{currentTree.latitude?.toFixed(6)}, {currentTree.longitude?.toFixed(6)}</dd>
+              </div>
+            </dl>
+
+            <section className="space-y-2 rounded-xl border border-forest-100 bg-forest-50 p-4">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-forest-900"><Image size={16} aria-hidden="true" /> Photo evidence</h3>
+              {currentTree.photoReference ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleLoadPhoto}
+                    disabled={photoLoading}
+                    className="min-h-11 rounded-lg border border-forest-200 bg-white px-3 text-sm font-semibold text-forest-800 hover:bg-forest-100 disabled:opacity-50"
+                  >
+                    {photoLoading ? 'Loading photo…' : 'Load evidence photo'}
+                  </button>
+                  {photoError && <ErrorAlert message={photoError} />}
+                  {photoUrl && (
+                    <img
+                      src={photoUrl}
+                      alt={`Plantation evidence for ${currentTree.species}`}
+                      className="max-h-64 w-full object-contain rounded-lg bg-white"
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        setPhotoUrl(null);
+                        setPhotoError('The photo could not be displayed.');
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-charcoal-600">No photo evidence provided.</p>
+              )}
+            </section>
           </div>
 
-          {/* Photo Evidence Preview */}
-          <div className="p-4 rounded-xl bg-warm-50 border border-warm-300 space-y-2">
-            <h4 className="font-semibold text-charcoal-700 text-xs uppercase tracking-wider">Photo Evidence</h4>
-            {currentTree.photoReference ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleLoadPhoto}
-                  disabled={photoLoading}
-                  className="px-3 py-2 rounded-lg bg-white border border-warm-300 text-xs font-semibold text-forest-800 disabled:opacity-50"
-                >
-                  {photoLoading ? 'Loading photo…' : 'Load evidence photo'}
-                </button>
-                {photoError && <ErrorAlert message={photoError} />}
-                {photoUrl && (
-                  <img
-                    src={photoUrl}
-                    alt={`Plantation evidence for ${currentTree.species}`}
-                    className="max-h-64 w-full object-contain rounded-lg bg-white"
-                    referrerPolicy="no-referrer"
-                    onError={() => {
-                      setPhotoUrl(null);
-                      setPhotoError('The photo could not be displayed.');
-                    }}
-                  />
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-charcoal-500 italic">No photo evidence provided.</p>
-            )}
-          </div>
 
-          {/* STATE-BASED ACTIONS */}
-
-          {/* 1. If Pending -> Action: Start Review */}
           {currentTree.status === 'Pending' && (
             <div className="p-4 rounded-2xl bg-[#fef9ed] border border-[#f0dda2] space-y-3">
               <div className="flex items-center gap-2 text-[#855b11] text-xs font-semibold">
                 <Clock className="w-4 h-4 text-[#855b11]" />
-                <span>This submission is Pending review by coordinator.</span>
+                <span>Start reviewing this submission to approve or reject it.</span>
               </div>
               <button
                 type="button"
                 data-testid="start-review-button"
                 disabled={actionLoading}
                 onClick={handleStartReview}
-                className="w-full py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                className="min-h-11 w-full py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {actionLoading ? <LoadingSpinner size="sm" inline message="Locking..." /> : <><Eye className="w-4 h-4 text-forest-200" /><span>Start Review (Lock for Verification)</span></>}
+                {actionLoading ? <LoadingSpinner size="sm" inline message="Starting review…" /> : <><Eye className="w-4 h-4 text-forest-200" /><span>Start Review</span></>}
               </button>
             </div>
           )}
 
-          {/* 2. If Under Review -> Actions: Approve OR Reject */}
           {currentTree.status === 'Under Review' && (
-            <div className="space-y-4">
+            <div className="grid items-start gap-3 sm:grid-cols-2">
               {/* Approval Box */}
               <div className="p-4 rounded-2xl bg-[#edf7ee] border border-[#b4dbbe] space-y-3">
                 <div className="flex items-center justify-between">
@@ -239,15 +227,15 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
                     <span>Approve Verification & Issue Tree ID</span>
                   </div>
                 </div>
-                <p className="text-[11px] text-charcoal-600">
-                  Approving will atomically lock the record, assign a permanent authoritative Tree ID, and mark the tree as Verified.
+                <p className="text-sm text-charcoal-600">
+                  Approval verifies the planting and issues its permanent Tree ID.
                 </p>
                 <button
                   type="button"
                   data-testid="approve-verification-button"
                   disabled={actionLoading}
                   onClick={handleApprove}
-                  className="w-full py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="min-h-11 w-full py-2.5 px-4 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {actionLoading ? <LoadingSpinner size="sm" inline message="Approving..." /> : <><CheckCircle2 className="w-4 h-4 text-forest-200" /><span>Confirm Approval</span></>}
                 </button>
@@ -269,11 +257,16 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
                     rows={2}
                     placeholder="Provide specific feedback (e.g. Photo evidence is too blurry to identify species)."
                     value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#e5a8a8] text-xs text-charcoal-900 focus:outline-none focus:border-rose-600"
+                    onChange={(event) => {
+                      setRejectionReason(event.target.value);
+                      setValidationError(null);
+                    }}
+                    aria-invalid={Boolean(validationError)}
+                    aria-describedby={validationError ? 'rejection-reason-error' : undefined}
+                    className="w-full rounded-xl border border-[#e5a8a8] bg-white px-3 py-2 text-base text-charcoal-900 focus:border-rose-600 focus-visible:outline-rose-600"
                   />
                   {validationError && (
-                    <p className="text-[11px] text-rose-700 mt-1 flex items-center gap-1">
+                    <p id="rejection-reason-error" role="alert" className="mt-1 flex items-center gap-1 text-xs text-rose-700">
                       <AlertCircle className="w-3 h-3" /> {validationError}
                     </p>
                   )}
@@ -282,7 +275,7 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
                   type="submit"
                   data-testid="reject-verification-button"
                   disabled={actionLoading}
-                  className="w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="min-h-11 w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold shadow-subtle transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {actionLoading ? <LoadingSpinner size="sm" inline message="Rejecting..." /> : <><AlertOctagon className="w-4 h-4 text-rose-200" /><span>Confirm Rejection</span></>}
                 </button>
@@ -290,23 +283,22 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
             </div>
           )}
 
-          {/* 3. If Verified -> Display Authoritative Tree ID */}
           {currentTree.status === 'Verified' && (
             <div data-testid="verified-success-box" className="p-5 rounded-2xl bg-[#edf7ee] border border-[#b4dbbe] space-y-3">
               <div className="flex items-center gap-2 text-[#194c25] font-bold text-sm">
                 <CheckCircle2 className="w-5 h-5 text-forest-700" />
-                <span>Authoritative Tree Identity Issued!</span>
+                <span>Planting verified</span>
               </div>
               <div className="p-3.5 rounded-xl bg-white border border-[#b4dbbe] flex items-center justify-between">
                 <span className="text-xs text-charcoal-600 font-sans">Permanent Tree ID:</span>
                 <span data-testid="authoritative-tree-id-display" className="text-base font-bold font-mono text-forest-900">
-                  {currentTree.treeId || approvedIdentity || 'ER-PLT-VERIFIED'}
+                  {currentTree.treeId || 'Unavailable'}
                 </span>
               </div>
-              {(currentTree.treeId || approvedIdentity) && (
+              {currentTree.treeId && (
                 <div className="pt-1">
                   <Link
-                    to={`/tree/${encodeURIComponent(currentTree.treeId || approvedIdentity)}`}
+                    to={`/tree/${encodeURIComponent(currentTree.treeId)}`}
                     className="w-full py-2 px-3 rounded-xl bg-forest-900 hover:bg-forest-800 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-subtle transition-colors"
                   >
                     <QrCode className="w-4 h-4 text-forest-200" />
@@ -317,7 +309,6 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
             </div>
           )}
 
-          {/* 4. If Rejected -> Display Reason */}
           {currentTree.status === 'Rejected' && (
             <div className="p-4 rounded-2xl bg-[#fdf2f2] border border-[#f6c6c6] space-y-2">
               <div className="flex items-center gap-2 text-[#992222] font-bold text-xs">
@@ -331,17 +322,16 @@ export default function VerificationModal({ tree, onClose, onStatusUpdated }) {
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-4 border-t border-warm-300 bg-warm-50 flex justify-end">
+        <div className="flex shrink-0 justify-end border-t border-forest-100 bg-white px-4 py-2.5 sm:px-6">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white border border-warm-400 hover:bg-warm-100 text-charcoal-700 text-xs font-semibold transition-colors"
+            className="min-h-11 rounded-xl border border-forest-200 bg-white px-4 text-sm font-semibold text-forest-800 transition-colors hover:bg-forest-100"
           >
             Close
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

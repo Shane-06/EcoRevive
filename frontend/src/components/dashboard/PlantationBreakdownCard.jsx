@@ -7,6 +7,7 @@ import { Trees, CheckCircle2, Clock, AlertCircle, XCircle } from 'lucide-react';
 export default function PlantationBreakdownCard({
   plantations = {},
   title = 'Plantation Portfolio Breakdown',
+  showDistribution = false,
 }) {
   const {
     total = 0,
@@ -15,13 +16,19 @@ export default function PlantationBreakdownCard({
     underReview = 0,
     rejected = 0,
   } = plantations;
+  const segments = [
+    { count: verified, color: 'bg-forest-700' },
+    { count: pending, color: 'bg-amber-400' },
+    { count: underReview, color: 'bg-sky-400' },
+    { count: rejected, color: 'bg-rose-400' },
+  ];
 
   return (
     <div
       data-testid="plantation-breakdown-card"
       className="p-6 rounded-2xl bg-white border border-warm-200 shadow-card space-y-5"
     >
-      <div className="flex items-center justify-between border-b border-warm-200 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warm-200 pb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-forest-50 border border-forest-200 text-forest-800 flex items-center justify-center">
             <Trees className="w-4 h-4 text-forest-700" />
@@ -33,7 +40,21 @@ export default function PlantationBreakdownCard({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {showDistribution && (
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-sm">
+            <span className="text-charcoal-600">Verification progress</span>
+            <strong className="text-forest-800">{total > 0 ? `${Math.round((verified / total) * 100)}% verified` : 'No plantings yet'}</strong>
+          </div>
+          <div aria-hidden="true" className="flex h-3 overflow-hidden rounded-full bg-forest-100">
+            {segments.filter(({ count }) => count > 0).map(({ count, color }) => (
+              <span key={color} className={color} style={{ flexGrow: count, flexBasis: 0 }} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className={`grid grid-cols-2 gap-3 ${showDistribution ? 'sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-4'}`}>
         {/* Verified */}
         <div
           data-testid="breakdown-verified"
