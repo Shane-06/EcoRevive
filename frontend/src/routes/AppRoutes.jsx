@@ -94,6 +94,8 @@ export default function AppRoutes() {
           <Route index element={<AdminQueueRedirect />} />
           <Route path="verifications" element={<AdminVerificationsPage />} />
           <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="map" element={<MapPage inAdminWorkspace />} />
+          <Route path="ecoguide" element={<EcoGuidePage inAdminWorkspace />} />
         </Route>
       </Route>
 

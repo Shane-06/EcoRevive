@@ -23,7 +23,7 @@ const ANALYSIS_TABS = [
 /**
  * Milestone 14: Frontend Map & Environmental Information Experience.
  */
-export default function MapPage() {
+export default function MapPage({ inAdminWorkspace = false }) {
   // Map and Trees State
   const [trees, setTrees] = useState([]);
   const [viewportStatus, setViewportStatus] = useState('loading');
@@ -343,7 +343,7 @@ export default function MapPage() {
   const analysisLongitude = displayedLocation?.longitude ?? selectedLocation.lng;
 
   return (
-    <div className="map-page">
+    <div className={inAdminWorkspace ? 'map-page map-page--admin' : 'map-page'}>
       <header className="map-masthead">
         <img src={`${import.meta.env.BASE_URL}map-canopy.jpg`} alt="" className="map-masthead-photo" />
         <div className="map-masthead-copy">

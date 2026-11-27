@@ -8,6 +8,10 @@ import { STORAGE_KEYS, ROLES } from '../utils/constants';
 import treeService from '../services/tree.service';
 import verificationService from '../services/verification.service';
 import identityService from '../services/identity.service';
+import environmentService from '../services/environment.service';
+import mapService from '../services/map.service';
+import speciesService from '../services/species.service';
+import suitabilityService from '../services/suitability.service';
 import { apiClient } from '../api/client';
 
 describe('Milestone 15 — Route Guards & Access Control Tests', () => {
@@ -135,5 +139,39 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign In to EcoRevive' })).toBeInTheDocument();
     expect(storage.getItem(STORAGE_KEYS.TOKEN)).toBeNull();
+  });
+
+  it('keeps the admin navigation mounted while switching to Map and EcoGuide', async () => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-admin-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'a1', name: 'Admin Sarah', role: ROLES.ADMIN });
+    vi.spyOn(verificationService, 'getReviewQueue').mockResolvedValue({ trees: [] });
+    vi.spyOn(mapService, 'getTreesInViewport').mockResolvedValue({ trees: [] });
+    vi.spyOn(speciesService, 'getSpeciesCatalog').mockResolvedValue({ species: [] });
+    vi.spyOn(environmentService, 'getEnvironment').mockResolvedValue({});
+    vi.spyOn(suitabilityService, 'assessSuitability').mockResolvedValue({});
+
+    renderWithRouter('/admin/verifications');
+    const navigation = await screen.findByRole('navigation', { name: 'Admin navigation' });
+    const mapLink = within(navigation).getByRole('link', { name: 'Map' });
+    fireEvent.click(mapLink);
+    expect(await screen.findByRole('heading', { name: 'Environmental Map' })).toBeInTheDocument();
+    expect(mapLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('leaflet-map')).toBeInTheDocument();
+
+    const ecoGuideLink = within(navigation).getByRole('link', { name: 'EcoGuide' });
+    fireEvent.click(ecoGuideLink);
+    expect(await screen.findByRole('heading', { name: 'EcoGuide Assistant' })).toBeInTheDocument();
+    expect(ecoGuideLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('ecoguide-input')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Admin navigation' })).toBe(navigation);
+    expect(screen.queryByRole('link', { name: 'Home', exact: true })).not.toBeInTheDocument();
+  });
+
+  it.each(['/admin/map', '/admin/ecoguide'])('blocks contributor access to %s', (route) => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-contributor-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'c1', name: 'Contributor Joe', role: ROLES.CONTRIBUTOR });
+
+    renderWithRouter(route);
+    expect(screen.getByText('Access Restricted')).toBeInTheDocument();
   });
 });

@@ -14,6 +14,7 @@ import {
   Activity,
 } from 'lucide-react';
 import aiService from '../services/ai.service';
+import AdminHeader from '../components/admin/AdminHeader';
 import ErrorAlert from '../components/common/ErrorAlert';
 
 const PROMPT_SUGGESTIONS = [
@@ -25,7 +26,7 @@ const PROMPT_SUGGESTIONS = [
   'What are the 4 authoritative tree health statuses?',
 ];
 
-export default function EcoGuidePage() {
+export default function EcoGuidePage({ inAdminWorkspace = false }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -157,36 +158,50 @@ export default function EcoGuidePage() {
     }
   };
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-warm-200 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 font-mono">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Grounded Knowledge Assistant
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-forest-50 text-forest-800 border border-forest-200">
-              Zero-Billing ($0.00)
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-charcoal-900 font-serif tracking-tight">
-            EcoGuide Assistant
-          </h1>
-          <p className="text-sm text-charcoal-600">
-            Answers grounded strictly in approved platform documentation and environmental guidelines.
-          </p>
-        </div>
+  const clearChatButton = (
+    <button
+      type="button"
+      onClick={handleClearChat}
+      className={inAdminWorkspace
+        ? 'inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/35 bg-forest-950/50 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-forest-950 focus-visible:outline-forest-200'
+        : 'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-charcoal-600 hover:text-charcoal-900 hover:bg-warm-200/80 border border-warm-300 rounded-lg transition-colors'}
+      title="Clear conversation and start fresh"
+    >
+      <Trash2 size={14} aria-hidden="true" /> Clear Chat
+    </button>
+  );
 
-        <button
-          type="button"
-          onClick={handleClearChat}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-charcoal-600 hover:text-charcoal-900 hover:bg-warm-200/80 border border-warm-300 rounded-lg transition-colors"
-          title="Clear conversation and start fresh"
+  return (
+    <div className={inAdminWorkspace ? 'space-y-5 sm:space-y-6' : 'max-w-4xl mx-auto space-y-6'}>
+      {inAdminWorkspace ? (
+        <AdminHeader
+          title="EcoGuide Assistant"
+          description="Ask about planting suitability, field verification, and tree health. Answers draw from approved EcoRevive guidance."
+          compact
         >
-          <Trash2 className="w-3.5 h-3.5 text-charcoal-500" /> Clear Chat
-        </button>
-      </div>
+          {clearChatButton}
+        </AdminHeader>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-warm-200 pb-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 font-mono">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" /> Grounded Knowledge Assistant
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-forest-50 text-forest-800 border border-forest-200">
+                Zero-Billing ($0.00)
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-charcoal-900 font-serif tracking-tight">
+              EcoGuide Assistant
+            </h1>
+            <p className="text-sm text-charcoal-600">
+              Answers grounded strictly in approved platform documentation and environmental guidelines.
+            </p>
+          </div>
+          {clearChatButton}
+        </div>
+      )}
 
       {/* Error Alert with Retry */}
       {error && (
@@ -372,7 +387,7 @@ export default function EcoGuidePage() {
             }}
             className="flex items-center gap-2"
           >
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <input
                 ref={inputRef}
                 data-testid="ecoguide-input"

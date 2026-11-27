@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, ClipboardCheck, LayoutDashboard, LogOut, MapPin, Sparkles, Sprout } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, LogOut, MapPin, Sparkles, Sprout } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 const workspaceLinks = [
@@ -8,9 +8,21 @@ const workspaceLinks = [
 ];
 
 const resourceLinks = [
-  { to: '/map', label: 'Map', Icon: MapPin },
-  { to: '/ecoguide', label: 'EcoGuide', Icon: Sparkles },
+  { to: '/admin/map', label: 'Map', Icon: MapPin },
+  { to: '/admin/ecoguide', label: 'EcoGuide', Icon: Sparkles },
 ];
+
+function AdminNavLink({ to, label, Icon }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      className={({ isActive }) => `flex min-h-11 items-center gap-2.5 rounded-xl border px-3 text-sm font-semibold transition-colors ${isActive ? 'border-[#b7ccaf] bg-[#dce9d4] text-[#183b28] shadow-subtle' : 'border-transparent text-forest-800 hover:bg-forest-100'}`}
+    >
+      <Icon size={17} className="shrink-0" aria-hidden="true" /> {label}
+    </NavLink>
+  );
+}
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -51,25 +63,10 @@ export default function AdminLayout() {
         <aside className="border-b border-[#d5dfd0] bg-[#eaf0e4] lg:border-b-0 lg:border-r lg:bg-transparent">
           <nav aria-label="Admin navigation" className="grid gap-1.5 px-4 py-3 sm:grid-cols-2 sm:px-6 lg:sticky lg:top-0 lg:grid-cols-1 lg:px-4 lg:py-7">
             <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
-              {workspaceLinks.map(({ to, label, Icon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end
-                  className={({ isActive }) => `flex min-h-11 items-center gap-2.5 rounded-xl border px-3 text-sm font-semibold transition-colors ${isActive ? 'border-[#b7ccaf] bg-[#dce9d4] text-[#183b28] shadow-subtle' : 'border-transparent text-forest-800 hover:bg-forest-100'}`}
-                >
-                  <Icon size={17} className="shrink-0" aria-hidden="true" /> {label}
-                </NavLink>
-              ))}
+              {workspaceLinks.map((link) => <AdminNavLink key={link.to} {...link} />)}
             </div>
             <div className="grid grid-cols-2 gap-1.5 border-t border-[#d5dfd0] pt-1.5 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0 lg:mt-3 lg:grid-cols-1 lg:border-l-0 lg:border-t lg:pl-0 lg:pt-3">
-              {resourceLinks.map(({ to, label, Icon }) => (
-                <Link key={to} to={to} className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-forest-800 transition-colors hover:bg-forest-100">
-                  <Icon size={17} className="shrink-0" aria-hidden="true" />
-                  <span className="flex-1">{label}</span>
-                  <ArrowUpRight size={14} className="text-forest-700" aria-hidden="true" />
-                </Link>
-              ))}
+              {resourceLinks.map((link) => <AdminNavLink key={link.to} {...link} />)}
             </div>
           </nav>
         </aside>
