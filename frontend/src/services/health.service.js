@@ -37,9 +37,10 @@ export const healthService = {
    * @param {object} [params={}]
    * @param {number} [params.page=1]
    * @param {number} [params.pageSize=20]
+   * @param {AbortSignal} [params.signal]
    * @returns {Promise<{ treeId: string, healthLogs: Array<object>, pagination: object }>}
    */
-  async getHealthHistory(treeIdentifier, { page = 1, pageSize = 20 } = {}) {
+  async getHealthHistory(treeIdentifier, { page = 1, pageSize = 20, signal } = {}) {
     if (!treeIdentifier) {
       throw new Error('Tree ID is required');
     }
@@ -50,7 +51,7 @@ export const healthService = {
     }).toString();
 
     const endpoint = `/trees/${encodeURIComponent(treeIdentifier)}/health-logs?${query}`;
-    const response = await apiClient.get(endpoint);
+    const response = signal ? await apiClient.get(endpoint, { signal }) : await apiClient.get(endpoint);
     return response.data;
   },
 };

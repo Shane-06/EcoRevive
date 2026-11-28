@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Cloud, Crosshair, Leaf, LocateFixed, MapPin, MousePointer2, Navigation, RefreshCw, Search, Sprout, TreePine } from 'lucide-react';
 import MapView from '../components/map/MapView';
+import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import TreeDetailCard from '../components/map/TreeDetailCard';
 import EnvironmentPanel from '../components/environment/EnvironmentPanel';
 import SpeciesSelector from '../components/species/SpeciesSelector';
@@ -9,6 +11,7 @@ import mapService from '../services/map.service';
 import environmentService, { environmentBucket } from '../services/environment.service';
 import speciesService from '../services/species.service';
 import suitabilityService from '../services/suitability.service';
+import { ROLES } from '../utils/constants';
 import './MapPage.css';
 
 const DEFAULT_CENTER = { lat: 30.65, lng: 76.78 };
@@ -23,7 +26,7 @@ const ANALYSIS_TABS = [
 /**
  * Milestone 14: Frontend Map & Environmental Information Experience.
  */
-export default function MapPage({ inAdminWorkspace = false }) {
+export default function MapPage({ workspaceRole }) {
   // Map and Trees State
   const [trees, setTrees] = useState([]);
   const [viewportStatus, setViewportStatus] = useState('loading');
@@ -343,14 +346,23 @@ export default function MapPage({ inAdminWorkspace = false }) {
   const analysisLongitude = displayedLocation?.longitude ?? selectedLocation.lng;
 
   return (
-    <div className={inAdminWorkspace ? 'map-page map-page--admin' : 'map-page'}>
-      <header className="map-masthead">
-        <img src={`${import.meta.env.BASE_URL}map-canopy.jpg`} alt="" className="map-masthead-photo" />
-        <div className="map-masthead-copy">
-          <h1>Environmental Map</h1>
-          <p>Explore verified trees and assess local weather, soil, and planting suitability.</p>
-        </div>
-      </header>
+    <div className={workspaceRole ? 'map-page map-page--workspace' : 'map-page'}>
+      {workspaceRole ? (
+        <WorkspaceHeader
+          role={workspaceRole}
+          title="Environmental Map"
+          description="Explore verified trees and assess local weather, soil, and planting suitability."
+          compact
+        />
+      ) : (
+        <header className="map-masthead">
+          <img src={`${import.meta.env.BASE_URL}map-canopy.jpg`} alt="" className="map-masthead-photo" />
+          <div className="map-masthead-copy">
+            <h1>Environmental Map</h1>
+            <p>Explore verified trees and assess local weather, soil, and planting suitability.</p>
+          </div>
+        </header>
+      )}
 
       <div className="map-workspace">
         <div className="map-primary">
@@ -414,6 +426,11 @@ export default function MapPage({ inAdminWorkspace = false }) {
               setSelectionLocked(false);
               hoverKeyRef.current = null;
             }}>Resume hover preview</button>}
+            {selectionLocked && workspaceRole === ROLES.CONTRIBUTOR && (
+              <Link to="/trees?view=register" state={{ coords: selectedLocation }} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-forest-900 px-3 text-sm font-semibold text-white hover:bg-forest-800">
+                Register at this location
+              </Link>
+            )}
           </div>
 
           {selectedTree && (
@@ -421,6 +438,7 @@ export default function MapPage({ inAdminWorkspace = false }) {
               tree={selectedTree}
               onClose={() => setSelectedTree(null)}
               onAssessLocation={handleSelectLocation}
+              monitoringLink={workspaceRole === ROLES.CARETAKER && selectedTree.treeId ? `/monitor?treeId=${encodeURIComponent(selectedTree.treeId)}` : undefined}
             />
           )}
         </div>

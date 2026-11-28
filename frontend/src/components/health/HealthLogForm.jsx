@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FROZEN_HEALTH_STATUSES } from '../../utils/constants';
 import healthService from '../../services/health.service';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -9,7 +9,7 @@ import { Activity, Camera, FileText, CheckCircle2, AlertTriangle, Skull, HeartPu
  * Caretaker Health Log Submission Form Component (M11/M16).
  * Strictly restricts status to 4 frozen values and guarantees server-authoritative timestamps.
  */
-export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeChange }) {
+export default function HealthLogForm({ defaultTreeId = '', onSuccess }) {
   const [treeId, setTreeId] = useState(defaultTreeId);
   const [healthStatus, setHealthStatus] = useState('Healthy');
   const [notes, setNotes] = useState('');
@@ -17,13 +17,18 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
-  const [successMessage, setSuccessMessage] = useState(null);
+  const [savedTreeId, setSavedTreeId] = useState(null);
+
+  useEffect(() => {
+    setTreeId(defaultTreeId);
+    setValidationErrors({});
+    setError(null);
+  }, [defaultTreeId]);
 
   const handleTreeIdChange = (e) => {
     const val = e.target.value.trim().toUpperCase();
     setTreeId(val);
     setValidationErrors((prev) => ({ ...prev, treeId: null }));
-    if (onTreeChange) onTreeChange(val);
   };
 
   const getStatusIcon = (status) => {
@@ -44,7 +49,7 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    setSuccessMessage(null);
+    setSavedTreeId(null);
 
     const errors = {};
     if (!treeId || treeId.trim() === '') {
@@ -75,7 +80,7 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
       };
 
       const result = await healthService.createHealthLog(treeId.trim(), payload);
-      setSuccessMessage(`Health observation successfully recorded for tree ${treeId}!`);
+      setSavedTreeId(result?.healthLog?.treeId?.toUpperCase() || treeId);
       setNotes('');
       setPhotoReference('');
       if (onSuccess) {
@@ -92,14 +97,14 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
     <form
       data-testid="health-log-form"
       onSubmit={handleSubmit}
-      className="p-6 sm:p-7 rounded-3xl bg-white border border-warm-400 shadow-card space-y-5"
+      className="space-y-5 rounded-2xl border border-forest-100 bg-white p-4 shadow-card sm:p-6"
     >
       <div className="flex items-center gap-3 border-b border-warm-300 pb-4">
         <div className="w-10 h-10 rounded-xl bg-forest-50 border border-forest-200 text-forest-800 flex items-center justify-center">
           <Activity className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-base font-bold font-serif text-charcoal-900">Record Health Observation</h3>
+          <h2 className="font-serif text-2xl font-semibold text-forest-900">Record Health Observation</h2>
           <p className="text-xs text-charcoal-600">
             Submit an on-site health inspection for a verified tree.
           </p>
@@ -119,10 +124,10 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
         />
       )}
 
-      {successMessage && (
-        <div className="p-3.5 rounded-xl bg-forest-50 border border-forest-200 text-forest-800 text-xs flex items-center gap-2">
+      {savedTreeId && savedTreeId === treeId && (
+        <div role="status" className="p-3.5 rounded-xl bg-forest-50 border border-forest-200 text-forest-800 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-forest-600 shrink-0" />
-          <span>{successMessage}</span>
+          <span>Health observation successfully recorded for tree {savedTreeId}!</span>
         </div>
       )}
 
@@ -147,11 +152,11 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
       </div>
 
       {/* Health Status Selector (4 Frozen Statuses) */}
-      <div className="space-y-1.5">
-        <label htmlFor="health-status-select" className="block text-xs font-semibold text-charcoal-700 uppercase tracking-wider">
+      <fieldset className="space-y-1.5">
+        <legend className="block text-xs font-semibold text-charcoal-700 uppercase tracking-wider">
           Observed Health Status <span className="text-rose-600">*</span>
-        </label>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
           {FROZEN_HEALTH_STATUSES.map((status) => {
             const isSelected = healthStatus === status;
             return (
@@ -159,6 +164,7 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
                 key={status}
                 type="button"
                 data-testid={`health-status-option-${status.toLowerCase().replace(/\s+/g, '-')}`}
+                aria-pressed={isSelected}
                 onClick={() => {
                   setHealthStatus(status);
                   setValidationErrors((prev) => ({ ...prev, healthStatus: null }));
@@ -185,7 +191,7 @@ export default function HealthLogForm({ defaultTreeId = '', onSuccess, onTreeCha
         {validationErrors.healthStatus && (
           <p className="text-xs text-rose-600">{validationErrors.healthStatus}</p>
         )}
-      </div>
+      </fieldset>
 
       {/* Notes Input */}
       <div className="space-y-1.5">

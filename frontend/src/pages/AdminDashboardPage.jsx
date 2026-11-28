@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Trees, CheckCircle2, Award, HeartPulse, RefreshCw, ArrowUpRight, ClipboardList, Hourglass, Eye } from 'lucide-react';
-import AdminHeader from '../components/admin/AdminHeader';
+import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import StatCard from '../components/dashboard/StatCard';
 import PlantationBreakdownCard from '../components/dashboard/PlantationBreakdownCard';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -52,7 +52,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <AdminHeader
+      <WorkspaceHeader
         title="Platform Analytics & Executive Dashboard"
         description="Track planting, verification, and tree health across EcoRevive."
       >
@@ -64,7 +64,7 @@ export default function AdminDashboardPage() {
           <span>Verification Queue</span>
           <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
-      </AdminHeader>
+      </WorkspaceHeader>
 
       {loading && !metrics && (
         <div className="rounded-2xl border border-forest-100 bg-white py-16">

@@ -8,6 +8,7 @@ import { STORAGE_KEYS, ROLES } from '../utils/constants';
 import treeService from '../services/tree.service';
 import verificationService from '../services/verification.service';
 import identityService from '../services/identity.service';
+import dashboardService from '../services/dashboard.service';
 import environmentService from '../services/environment.service';
 import mapService from '../services/map.service';
 import speciesService from '../services/species.service';
@@ -200,5 +201,41 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
 
     renderWithRouter(route);
     expect(screen.getByText('Access Restricted')).toBeInTheDocument();
+  });
+
+  it.each([
+    [ROLES.CONTRIBUTOR, 'Contributor', '/dashboard'],
+    [ROLES.CARETAKER, 'Caretaker', '/monitor'],
+  ])('keeps the %s workspace mounted across Map and EcoGuide', async (role, label, route) => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-field-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'field-1', name: 'Field User', role });
+    vi.spyOn(dashboardService, 'getMyDashboard').mockResolvedValue({});
+    mockMapData();
+    renderWithRouter(route);
+
+    const navigation = await screen.findByRole('navigation', { name: `${label} navigation` });
+    const map = within(navigation).getByRole('link', { name: 'Map' });
+    fireEvent.click(map);
+    expect(await screen.findByRole('heading', { name: 'Environmental Map' })).toBeInTheDocument();
+    expect(map).toHaveAttribute('aria-current', 'page');
+    const guide = within(navigation).getByRole('link', { name: 'EcoGuide' });
+    fireEvent.click(guide);
+    expect(await screen.findByRole('heading', { name: 'EcoGuide Assistant' })).toBeInTheDocument();
+    expect(guide).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation', { name: `${label} navigation` })).toBe(navigation);
+  });
+
+  it('opens the contributor registration form directly from the dashboard action', async () => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-contributor-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'c1', name: 'Contributor Joe', role: ROLES.CONTRIBUTOR });
+    vi.spyOn(dashboardService, 'getMyDashboard').mockResolvedValue({});
+    vi.spyOn(treeService, 'getMyPlantations').mockResolvedValue({ trees: [] });
+    vi.spyOn(speciesService, 'getSpeciesCatalog').mockResolvedValue({ species: [{ name: 'Neem' }] });
+    renderWithRouter('/dashboard');
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Register Plantation' }));
+    expect(await screen.findByRole('heading', { name: 'Register New Plantation' })).toBeInTheDocument();
+    expect(screen.getByTestId('plantation-lat-input')).toHaveValue('');
+    expect(screen.getByTestId('resource-location')).toHaveTextContent('/trees?view=register');
   });
 });

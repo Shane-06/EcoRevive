@@ -22,6 +22,8 @@ describe('Milestone 15 — PlantationForm Component Tests', () => {
 
     expect(screen.getByText('Register New Plantation')).toBeInTheDocument();
     expect(await screen.findByTestId('plantation-species-select')).toBeInTheDocument();
+    expect(screen.getByTestId('plantation-lat-input')).toHaveValue('');
+    expect(screen.getByTestId('plantation-lng-input')).toHaveValue('');
     expect(screen.getByTestId('plantation-lat-input')).toBeInTheDocument();
     expect(screen.getByTestId('plantation-lng-input')).toBeInTheDocument();
     expect(screen.getByTestId('plantation-date-input')).toBeInTheDocument();
@@ -88,6 +90,8 @@ describe('Milestone 15 — PlantationForm Component Tests', () => {
     render(<PlantationForm />);
 
     expect(await screen.findByTestId('plantation-species-select')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('plantation-lat-input'), { target: { value: '30.6543' } });
+    fireEvent.change(screen.getByTestId('plantation-lng-input'), { target: { value: '76.7821' } });
 
     fireEvent.click(screen.getByTestId('submit-plantation-button'));
 

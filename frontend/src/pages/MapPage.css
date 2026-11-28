@@ -72,11 +72,11 @@
   gap: 1.25rem;
 }
 
-.map-page--admin {
-  container: admin-map / inline-size;
+.map-page--workspace {
+  container: workspace-map / inline-size;
 }
 
-@container admin-map (max-width: 56rem) {
+@container workspace-map (max-width: 56rem) {
   .map-workspace { grid-template-columns: minmax(0, 1fr); }
 }
 

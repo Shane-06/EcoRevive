@@ -1,9 +1,10 @@
 import { TreeDeciduous, MapPin, X, CheckCircle, Navigation } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 /**
  * Public verified tree detail preview card.
  */
-export default function TreeDetailCard({ tree, onClose, onAssessLocation }) {
+export default function TreeDetailCard({ tree, onClose, onAssessLocation, monitoringLink }) {
   if (!tree) return null;
 
   return (
@@ -60,6 +61,11 @@ export default function TreeDetailCard({ tree, onClose, onAssessLocation }) {
           <Navigation className="w-3.5 h-3.5 text-forest-700" />
           <span>Assess Environment at this Tree</span>
         </button>
+      )}
+      {monitoringLink && (
+        <Link to={monitoringLink} className="flex min-h-11 items-center justify-center rounded-xl bg-forest-900 px-3 text-sm font-semibold text-white hover:bg-forest-800">
+          Open health history
+        </Link>
       )}
     </div>
   );

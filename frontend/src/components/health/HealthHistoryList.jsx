@@ -68,27 +68,27 @@ export default function HealthHistoryList({
   };
 
   return (
-    <div data-testid="health-history-list" className="p-6 rounded-2xl bg-white border border-warm-200 shadow-card space-y-4">
-      <div className="flex items-center justify-between border-b border-warm-200 pb-3">
+    <div data-testid="health-history-list" className="space-y-4 rounded-2xl border border-forest-100 bg-white p-4 shadow-card sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warm-200 pb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-forest-50 border border-forest-200 text-forest-800 flex items-center justify-center">
             <Activity className="w-4 h-4" />
           </div>
-          <h3 className="text-base font-semibold text-charcoal-900 font-serif">
-            Health Observation History
+          <div>
+            <h2 className="font-serif text-2xl font-semibold leading-tight text-forest-900">Health Observation History</h2>
             {treeId && (
-              <span className="ml-2 text-xs font-mono font-normal text-forest-800 px-2 py-0.5 rounded bg-forest-50 border border-forest-200">
+              <p className="mt-1 break-all font-mono text-xs font-medium text-forest-700">
                 {treeId}
-              </span>
+              </p>
             )}
-          </h3>
+          </div>
         </div>
         {onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="text-xs font-medium text-charcoal-600 hover:text-forest-800 transition-colors disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-forest-100 px-3 text-sm font-medium text-forest-800 transition-colors hover:bg-forest-50 disabled:opacity-50"
           >
             Refresh
           </button>
@@ -105,9 +105,9 @@ export default function HealthHistoryList({
           className="py-8 px-4 rounded-xl bg-warm-50 border border-warm-200 text-center space-y-2"
         >
           <AlertCircle className="w-7 h-7 text-charcoal-400 mx-auto" />
-          <p className="text-sm font-semibold text-charcoal-800">No health record yet</p>
+          <p className="text-sm font-semibold text-charcoal-800">{treeId ? 'No health record yet' : 'Select a verified tree'}</p>
           <p className="text-xs text-charcoal-500 max-w-sm mx-auto">
-            This verified tree currently has no recorded health observations on file.
+            {treeId ? 'This verified tree has no recorded health observations yet.' : 'Look up a Tree ID to see its previous observations.'}
           </p>
         </div>
       ) : (

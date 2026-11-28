@@ -14,7 +14,7 @@ import {
   Activity,
 } from 'lucide-react';
 import aiService from '../services/ai.service';
-import AdminHeader from '../components/admin/AdminHeader';
+import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import ErrorAlert from '../components/common/ErrorAlert';
 
 const PROMPT_SUGGESTIONS = [
@@ -26,7 +26,7 @@ const PROMPT_SUGGESTIONS = [
   'What are the 4 authoritative tree health statuses?',
 ];
 
-export default function EcoGuidePage({ inAdminWorkspace = false }) {
+export default function EcoGuidePage({ workspaceRole }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -162,7 +162,7 @@ export default function EcoGuidePage({ inAdminWorkspace = false }) {
     <button
       type="button"
       onClick={handleClearChat}
-      className={inAdminWorkspace
+      className={workspaceRole
         ? 'inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/35 bg-forest-950/50 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-forest-950 focus-visible:outline-forest-200'
         : 'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-charcoal-600 hover:text-charcoal-900 hover:bg-warm-200/80 border border-warm-300 rounded-lg transition-colors'}
       title="Clear conversation and start fresh"
@@ -172,15 +172,16 @@ export default function EcoGuidePage({ inAdminWorkspace = false }) {
   );
 
   return (
-    <div className={inAdminWorkspace ? 'space-y-5 sm:space-y-6' : 'max-w-4xl mx-auto space-y-6'}>
-      {inAdminWorkspace ? (
-        <AdminHeader
+    <div className={workspaceRole ? 'space-y-5 sm:space-y-6' : 'max-w-4xl mx-auto space-y-6'}>
+      {workspaceRole ? (
+        <WorkspaceHeader
           title="EcoGuide Assistant"
           description="Ask about planting suitability, field verification, and tree health. Answers draw from approved EcoRevive guidance."
           compact
+          role={workspaceRole}
         >
           {clearChatButton}
-        </AdminHeader>
+        </WorkspaceHeader>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-warm-200 pb-5">
           <div className="space-y-1">

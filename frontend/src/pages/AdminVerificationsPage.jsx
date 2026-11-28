@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import AdminHeader from '../components/admin/AdminHeader';
+import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import VerificationQueue from '../components/admin/VerificationQueue';
 import VerificationModal from '../components/admin/VerificationModal';
 import verificationService from '../services/verification.service';
@@ -66,7 +66,7 @@ export default function AdminVerificationsPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <AdminHeader
+      <WorkspaceHeader
         title="Coordinator Verification Hub"
         description="Review planting locations and field photos before issuing permanent Tree IDs."
         compact

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import HealthLogForm from '../components/health/HealthLogForm';
@@ -150,8 +150,34 @@ describe('Milestone 16 — Health Monitoring Components & Flow', () => {
     expect(screen.getByText('Tree Health Monitoring Hub')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(healthService.getHealthHistory).toHaveBeenCalledWith('ER-PLT-00002');
+      expect(healthService.getHealthHistory).toHaveBeenCalledWith('ER-PLT-00002', { signal: expect.any(AbortSignal) });
       expect(screen.getByText('Tree looking great')).toBeInTheDocument();
     });
+  });
+
+  it('loads a searched tree once, updates the observation form, and ignores stale history', async () => {
+    let resolvePreviousHistory;
+    healthService.getHealthHistory
+      .mockImplementationOnce(() => new Promise((resolve) => { resolvePreviousHistory = resolve; }))
+      .mockResolvedValueOnce({ healthLogs: [{ id: 'latest', healthStatus: 'Good', notes: 'Fresh canopy growth' }] })
+      .mockRejectedValueOnce({ statusCode: 404 });
+
+    render(<MemoryRouter initialEntries={['/monitor?treeId=ER-PLT-00001']}><MonitorPage /></MemoryRouter>);
+    const lookup = screen.getByRole('textbox', { name: 'Verified Tree ID' });
+    const load = screen.getByRole('button', { name: 'Load Tree History' });
+    fireEvent.change(lookup, { target: { value: 'er-plt-00002' } });
+    fireEvent.click(load);
+
+    expect(await screen.findByText('Fresh canopy growth')).toBeInTheDocument();
+    expect(screen.getByTestId('health-tree-id-input')).toHaveValue('ER-PLT-00002');
+    expect(healthService.getHealthHistory).toHaveBeenCalledTimes(2);
+    expect(healthService.getHealthHistory.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => resolvePreviousHistory({ healthLogs: [{ id: 'old', notes: 'Earlier lookup' }] }));
+    expect(screen.queryByText('Earlier lookup')).not.toBeInTheDocument();
+
+    fireEvent.change(lookup, { target: { value: 'ER-PLT-99999' } });
+    fireEvent.click(load);
+    expect(await screen.findByText('Verified tree not found')).toBeInTheDocument();
+    expect(screen.queryByText('No health record yet')).not.toBeInTheDocument();
   });
 });

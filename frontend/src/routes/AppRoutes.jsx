@@ -1,7 +1,7 @@
-import { Routes, Route, Navigate, useLocation, useMatch } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet, useLocation, useMatch } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import AuthLayout from '../layouts/AuthLayout';
-import AdminLayout from '../layouts/AdminLayout';
+import WorkspaceLayout from '../layouts/WorkspaceLayout';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
 import { ROLES } from '../utils/constants';
@@ -79,21 +79,31 @@ function AdminQueueRedirect() {
   return <Navigate to={{ pathname: '/admin/verifications', search, hash }} replace />;
 }
 
-function ResourceLayout() {
+function WorkspaceRouteLayout() {
   const { isAuthenticated, user, loading } = useAuth();
-  const { search, hash } = useLocation();
   const isMap = useMatch('/map');
 
   if (loading) {
     return <LoadingSpinner fullScreen message="Checking authentication session..." />;
   }
 
-  if (isAuthenticated && user?.role === ROLES.ADMIN) {
-    const pathname = isMap ? '/admin/map' : '/admin/ecoguide';
-    return <Navigate to={{ pathname, search, hash }} replace />;
+  if (isAuthenticated && Object.values(ROLES).includes(user?.role)) {
+    return <WorkspaceLayout />;
   }
 
-  return <MainLayout />;
+  return isMap ? <MainLayout /> : <Outlet />;
+}
+
+function WorkspaceResource({ Page, adminPath }) {
+  const { isAuthenticated, user } = useAuth();
+  const { search, hash } = useLocation();
+  const role = isAuthenticated ? user?.role : undefined;
+
+  if (role === ROLES.ADMIN && adminPath) {
+    return <Navigate to={{ pathname: adminPath, search, hash }} replace />;
+  }
+
+  return <Page workspaceRole={role} />;
 }
 
 export default function AppRoutes() {
@@ -106,26 +116,29 @@ export default function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
       </Route>
 
-      <Route element={<ProtectedRoute><RoleRoute allowedRoles={[ROLES.ADMIN]} /></ProtectedRoute>}>
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminQueueRedirect />} />
-          <Route path="verifications" element={<AdminVerificationsPage />} />
-          <Route path="dashboard" element={<AdminDashboardPage />} />
-          <Route path="map" element={<MapPage inAdminWorkspace />} />
-          <Route path="ecoguide" element={<EcoGuidePage inAdminWorkspace />} />
-        </Route>
-      </Route>
-
-      <Route element={<ResourceLayout />}>
-        <Route path="/map" element={<MapPage />} />
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/ecoguide" element={<EcoGuidePage />} />
+      <Route element={<WorkspaceRouteLayout />}>
+        <Route path="/map" element={<WorkspaceResource Page={MapPage} adminPath="/admin/map" />} />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />}>
+            <Route path="/dashboard" element={<DashboardRoute />} />
+            <Route path="/rewards" element={<WorkspaceResource Page={RewardsPage} />} />
+            <Route path="/ecoguide" element={<WorkspaceResource Page={EcoGuidePage} adminPath="/admin/ecoguide" />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.ADMIN]} />}>
+            <Route path="/trees" element={<WorkspaceResource Page={PlantationPage} adminPath="/admin/verifications" />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={[ROLES.CARETAKER, ROLES.ADMIN]} />}>
+            <Route path="/monitor" element={<WorkspaceResource Page={MonitorPage} />} />
+          </Route>
+          <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
+            <Route path="/admin">
+              <Route index element={<AdminQueueRedirect />} />
+              <Route path="verifications" element={<AdminVerificationsPage />} />
+              <Route path="dashboard" element={<AdminDashboardPage />} />
+              <Route path="map" element={<MapPage workspaceRole={ROLES.ADMIN} />} />
+              <Route path="ecoguide" element={<EcoGuidePage workspaceRole={ROLES.ADMIN} />} />
+            </Route>
+          </Route>
         </Route>
       </Route>
 
@@ -135,50 +148,6 @@ export default function AppRoutes() {
         <Route path="/" element={<RootRoute />} />
         <Route path="/tree/:treeId" element={<PublicTreeProfilePage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
-        {/* Authenticated Dashboard Route (Role-Aware Dispatcher) */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/dashboard" element={<DashboardRoute />} />
-        </Route>
-
-        {/* Authenticated Contributor & Admin Routes */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/trees" element={<PlantationPage />} />
-        </Route>
-
-        {/* Authenticated All-User Rewards Route */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/rewards" element={<RewardsPage />} />
-        </Route>
-
-        {/* Authenticated Caretaker Routes */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <RoleRoute allowedRoles={[ROLES.CARETAKER, ROLES.ADMIN]} />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/monitor" element={<MonitorPage />} />
-        </Route>
 
         {/* 404 Catch-All Route */}
         <Route path="*" element={<NotFoundPage />} />

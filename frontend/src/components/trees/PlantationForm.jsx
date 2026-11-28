@@ -15,8 +15,8 @@ export default function PlantationForm({ initialCoords = null, onSuccess }) {
 
   // Form Fields
   const [species, setSpecies] = useState('Neem');
-  const [latitude, setLatitude] = useState(initialCoords ? String(initialCoords.lat) : '30.6543');
-  const [longitude, setLongitude] = useState(initialCoords ? String(initialCoords.lng) : '76.7821');
+  const [latitude, setLatitude] = useState(initialCoords ? String(initialCoords.lat) : '');
+  const [longitude, setLongitude] = useState(initialCoords ? String(initialCoords.lng) : '');
   const [plantedOn, setPlantedOn] = useState(new Date().toISOString().split('T')[0]);
   const [photoReference, setPhotoReference] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
@@ -73,13 +73,13 @@ export default function PlantationForm({ initialCoords = null, onSuccess }) {
       errs.species = 'Species selection is required';
     }
 
-    const latNum = parseFloat(latitude);
-    if (isNaN(latNum) || latNum < -90 || latNum > 90) {
+    const latNum = Number(latitude);
+    if (!latitude.trim() || !Number.isFinite(latNum) || latNum < -90 || latNum > 90) {
       errs.latitude = 'Latitude must be a valid number between -90 and 90';
     }
 
-    const lngNum = parseFloat(longitude);
-    if (isNaN(lngNum) || lngNum < -180 || lngNum > 180) {
+    const lngNum = Number(longitude);
+    if (!longitude.trim() || !Number.isFinite(lngNum) || lngNum < -180 || lngNum > 180) {
       errs.longitude = 'Longitude must be a valid number between -180 and 180';
     }
 
@@ -109,15 +109,15 @@ export default function PlantationForm({ initialCoords = null, onSuccess }) {
       if (photoFile) {
         payload = new FormData();
         payload.append('species', species.trim());
-        payload.append('latitude', latitude.trim());
-        payload.append('longitude', longitude.trim());
+        payload.append('latitude', String(Number(latitude)));
+        payload.append('longitude', String(Number(longitude)));
         payload.append('plantedOn', plantedOn.trim());
         payload.append('photo', photoFile);
       } else {
         payload = {
           species: species.trim(),
-          latitude: parseFloat(latitude),
-          longitude: parseFloat(longitude),
+          latitude: Number(latitude),
+          longitude: Number(longitude),
           plantedOn: plantedOn.trim(),
           photoReference: photoReference.trim() || undefined,
         };
@@ -207,13 +207,14 @@ export default function PlantationForm({ initialCoords = null, onSuccess }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label htmlFor="plantation-lat" className="block text-xs font-semibold text-charcoal-700 mb-1.5 uppercase tracking-wider">
-              Latitude (°N) <span className="text-forest-700">*</span>
+              Latitude (°) <span className="text-forest-700">*</span>
             </label>
             <div className="relative">
               <input
                 id="plantation-lat"
                 data-testid="plantation-lat-input"
                 type="text"
+                inputMode="decimal"
                 placeholder="e.g. 30.6543"
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
@@ -230,13 +231,14 @@ export default function PlantationForm({ initialCoords = null, onSuccess }) {
 
           <div>
             <label htmlFor="plantation-lng" className="block text-xs font-semibold text-charcoal-700 mb-1.5 uppercase tracking-wider">
-              Longitude (°E) <span className="text-forest-700">*</span>
+              Longitude (°) <span className="text-forest-700">*</span>
             </label>
             <div className="relative">
               <input
                 id="plantation-lng"
                 data-testid="plantation-lng-input"
                 type="text"
+                inputMode="decimal"
                 placeholder="e.g. 76.7821"
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value)}

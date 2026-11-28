@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
-import { PlusCircle, Trees } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, PlusCircle, Trees } from 'lucide-react';
+import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import PlantationForm from '../components/trees/PlantationForm';
 import PlantationList from '../components/trees/PlantationList';
 import treeService from '../services/tree.service';
+import { ROLES } from '../utils/constants';
 
 /**
  * Contributor Plantation Workspace Page (M5/M15).
@@ -11,9 +13,11 @@ import treeService from '../services/tree.service';
  */
 export default function PlantationPage() {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialCoords = location.state?.coords || null;
-
-  const [activeTab, setActiveTab] = useState(initialCoords ? 'register' : 'list');
+  const view = searchParams.get('view');
+  const activeTab = view === 'register' || (!view && initialCoords) ? 'register' : 'list';
+  const [submitted, setSubmitted] = useState(false);
   const [trees, setTrees] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -40,63 +44,59 @@ export default function PlantationPage() {
   }, [loadMyPlantations]);
 
   const handleFormSuccess = () => {
+    setSubmitted(true);
     loadMyPlantations(1);
-    setActiveTab('list');
+    setSearchParams({}, { replace: true });
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      {/* Top Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-warm-400 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-forest-50 border border-forest-200 text-forest-800 flex items-center justify-center">
-              <Trees className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-serif font-bold text-charcoal-900">Contributor Plantation Hub</h1>
-              <p className="text-xs text-charcoal-600">
-                Register new tree plantings and track coordinator verification status in real time.
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-5 sm:space-y-6">
+      <WorkspaceHeader role={ROLES.CONTRIBUTOR} title="Contributor Plantation Hub" description="Submit planting records and photo evidence, then follow each tree through verification." compact />
 
-        {/* View Switcher Tabs */}
-        <div className="flex rounded-xl bg-warm-200/90 p-1 border border-warm-300 self-start md:self-auto shadow-subtle">
+      <div role="group" aria-label="Plantation view" className="flex flex-wrap gap-1 rounded-xl border border-warm-300 bg-white p-1.5 shadow-subtle sm:w-fit">
           <button
             type="button"
             data-testid="tab-register-plantation"
-            onClick={() => setActiveTab('register')}
-            className={`py-2 px-4 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all ${
+            onClick={() => {
+              setSubmitted(false);
+              setSearchParams({ view: 'register' }, { state: location.state });
+            }}
+            aria-pressed={activeTab === 'register'}
+            className={`min-h-11 px-3 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors ${
               activeTab === 'register'
-                ? 'bg-white text-forest-900 shadow-subtle'
-                : 'text-charcoal-600 hover:text-charcoal-900'
+                ? 'bg-forest-900 text-white'
+                : 'text-forest-800 hover:bg-forest-50'
             }`}
           >
-            <PlusCircle className="w-3.5 h-3.5" />
+            <PlusCircle size={16} aria-hidden="true" />
             <span>Register Plantation</span>
           </button>
           <button
             type="button"
             data-testid="tab-my-plantations"
-            onClick={() => setActiveTab('list')}
-            className={`py-2 px-4 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all ${
+            onClick={() => setSearchParams({}, { state: null })}
+            aria-pressed={activeTab === 'list'}
+            className={`min-h-11 px-3 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors ${
               activeTab === 'list'
-                ? 'bg-white text-forest-900 shadow-subtle'
-                : 'text-charcoal-600 hover:text-charcoal-900'
+                ? 'bg-forest-900 text-white'
+                : 'text-forest-800 hover:bg-forest-50'
             }`}
           >
-            <Trees className="w-3.5 h-3.5" />
+            <Trees size={16} aria-hidden="true" />
             <span>My Plantations ({pagination?.total ?? trees.length})</span>
           </button>
-        </div>
       </div>
+
+      {submitted && activeTab === 'list' && (
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-forest-200 bg-forest-50 px-4 py-3 text-sm font-medium text-forest-900">
+          <CheckCircle2 size={17} className="shrink-0" aria-hidden="true" /> Plantation submitted for verification.
+        </p>
+      )}
 
       {/* Main Content Area */}
       <div>
         {activeTab === 'register' && (
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl">
             <PlantationForm initialCoords={initialCoords} onSuccess={handleFormSuccess} />
           </div>
         )}

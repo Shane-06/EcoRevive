@@ -40,8 +40,8 @@ describe('Frontend V2-M2 — EcoGuide Knowledge Assistant', () => {
     renderWithRouter('/ecoguide');
 
     expect(await screen.findByText(/EcoGuide Assistant/i)).toBeInTheDocument();
-    expect(screen.getByText(/Grounded Knowledge Assistant/i)).toBeInTheDocument();
-    expect(screen.getByText(/Zero-Billing \(\$0\.00\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Contributor navigation' })).toBeInTheDocument();
+    expect(screen.getByText(/Answers draw from approved EcoRevive guidance/i)).toBeInTheDocument();
     expect(screen.getByText(/I am EcoGuide, your knowledge assistant/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Ask about lifecycle, verification, soil, or tree health/i)).toBeInTheDocument();
   });
