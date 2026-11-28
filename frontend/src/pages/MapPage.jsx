@@ -356,7 +356,7 @@ export default function MapPage({ workspaceRole }) {
         />
       ) : (
         <header className="map-masthead">
-          <img src={`${import.meta.env.BASE_URL}map-canopy.jpg`} alt="" className="map-masthead-photo" />
+          <img src={`${import.meta.env.BASE_URL}map-terrain.jpg`} alt="" className="map-masthead-photo" width="1680" height="560" />
           <div className="map-masthead-copy">
             <h1>Environmental Map</h1>
             <p>Explore verified trees and assess local weather, soil, and planting suitability.</p>
