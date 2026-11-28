@@ -119,7 +119,7 @@ export default function HomePage() {
   return (
     <div ref={landingRef} className="relative isolate space-y-16 py-2">
       {/* Editorial Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-white/[.85] border border-warm-400 p-8 sm:p-12 lg:p-16 shadow-card">
+      <section className="relative overflow-hidden rounded-3xl bg-warm-200/50 backdrop-blur-[2px] border border-warm-400 p-8 sm:p-12 lg:p-16 shadow-card">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10">
           <div className="lg:col-span-7 xl:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-forest-50 border border-forest-200 text-forest-800 text-xs font-semibold">

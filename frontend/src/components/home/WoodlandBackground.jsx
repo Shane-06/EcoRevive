@@ -15,8 +15,10 @@ export default function WoodlandBackground({ landingRef }) {
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = null;
+    let renderedProgress;
+    let lastDrawTime = 0;
 
-    function draw() {
+    function draw(time) {
       frame = null;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -31,9 +33,19 @@ export default function WoodlandBackground({ landingRef }) {
 
       const { top, bottom } = landing.getBoundingClientRect();
       const pageTravel = Math.max(1, landing.offsetHeight - height * 0.65);
-      const progress = Math.min(1, Math.max(0, -top / pageTravel));
+      const targetProgress = Math.min(1, Math.max(0, -top / pageTravel));
+      const previousProgress = renderedProgress ?? targetProgress;
+      const remaining = targetProgress - previousProgress;
+      const elapsed = Math.min(34, time - lastDrawTime);
+      const blend = motionPreference.matches || Math.abs(remaining) < 0.0005
+        ? 1
+        : 1 - Math.exp(-elapsed / 50);
+      renderedProgress = previousProgress + remaining * blend;
+      lastDrawTime = time;
       canvas.style.opacity = Math.min(1, Math.max(0, bottom / (height * 0.5)));
-      paintWoodland(context, width, height, progress, motionPreference.matches);
+      paintWoodland(context, width, height, renderedProgress, motionPreference.matches);
+
+      if (blend < 1) scheduleDraw();
     }
 
     function scheduleDraw() {

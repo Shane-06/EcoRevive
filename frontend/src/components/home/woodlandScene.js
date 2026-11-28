@@ -20,7 +20,7 @@ const silhouettes = [
   { side: 1, offset: -0.06, scale: 1.07, lift: 0, lean: 0.46, far: false },
 ];
 
-const leafColors = ['#3e6744', '#5b8246', '#7d914c', '#a48b45'];
+const leafColors = ['#a9451b', '#c65e20', '#dc7b25', '#ed9c32', '#bc501e'];
 
 function curvePoint([start, bend, end], time) {
   const rest = 1 - time;
@@ -59,22 +59,23 @@ function drawLimb(context, curve, thickness, growth) {
   context.fill();
 }
 
-function drawLeaf(context, x, y, size, angle, color, opacity) {
+function drawLeaf(context, x, y, size, angle, color, opacity, widthScale = 1) {
   context.save();
   context.translate(x, y);
   context.rotate(angle);
+  context.scale(1, widthScale);
   context.globalAlpha = opacity;
   context.fillStyle = color;
   context.beginPath();
   context.moveTo(0, 0);
-  context.quadraticCurveTo(size * 0.39, -size * 0.46, size, 0);
-  context.quadraticCurveTo(size * 0.39, size * 0.56, 0, 0);
+  context.bezierCurveTo(size * 0.21, -size * 0.29, size * 0.64, -size * 0.41, size, 0);
+  context.bezierCurveTo(size * 0.64, size * 0.34, size * 0.24, size * 0.42, 0, 0);
   context.fill();
-  context.strokeStyle = '#f8f4e0';
-  context.lineWidth = 0.55;
+  context.strokeStyle = '#ffe4ad';
+  context.lineWidth = size * 0.042;
   context.beginPath();
-  context.moveTo(size * 0.1, 0);
-  context.lineTo(size * 0.76, 0);
+  context.moveTo(0, 0);
+  context.quadraticCurveTo(size * 0.46, size * 0.11, size * 0.88, size * 0.02);
   context.stroke();
   context.restore();
 }
@@ -89,8 +90,8 @@ function drawTree(context, tree, width, height, edge, progress) {
     { x: x - side * edge * 0.12, y: base - treeHeight * 0.59 },
     { x: x + side * edge * lean, y: base - treeHeight },
   ];
-  const bark = far ? '#4a6848' : '#294b35';
-  const barkOpacity = far ? 0.24 : 0.58;
+  const bark = far ? '#ab6b36' : '#8a421f';
+  const barkOpacity = far ? 0.25 : 0.54;
 
   context.fillStyle = bark;
   context.globalAlpha = barkOpacity;
@@ -129,8 +130,9 @@ function drawTree(context, tree, width, height, edge, progress) {
       for (let leaf = 0; leaf < 5; leaf += 1) {
         const anchor = curvePoint(twig, (0.45 + leaf * 0.13) * twigGrowth);
         const angle = side === 1 ? -1.65 + leaf * 0.62 : Math.PI + 1.65 - leaf * 0.62;
-        const size = Math.min(18, edge * (0.044 + (leaf % 3) * 0.014)) * scale;
-        drawLeaf(context, anchor.x, anchor.y, size, angle, leafColors[(index + leaf) % 4], foliage * (far ? 0.29 : 0.66));
+        const size = Math.min(22, edge * (0.051 + (leaf % 3) * 0.016)) * scale;
+        const color = leafColors[(index + leaf) % leafColors.length];
+        drawLeaf(context, anchor.x, anchor.y, size, angle, color, foliage * (far ? 0.31 : 0.74));
       }
     }
   }
@@ -138,20 +140,27 @@ function drawTree(context, tree, width, height, edge, progress) {
 }
 
 function drawFallingLeaves(context, width, height, edge, progress) {
-  const gutter = width < 640 ? edge * 0.38 : edge;
+  const compact = width < 640;
+  const gutter = compact ? edge * 0.33 : edge * 0.86;
 
   for (let index = 0; index < 46; index += 1) {
-    const age = (progress - 0.006 - index * 0.021) / 0.35;
+    const release = 0.006 + index * 0.021;
+    const duration = 0.29 + (index % 5) * 0.021;
+    const age = (progress - release) / duration;
     if (age <= 0 || age >= 1) continue;
 
     const side = index % 2 === 0 ? 1 : -1;
     const edgePosition = side === 1 ? 0 : width;
-    const drift = Math.sin(age * 6 + index) * 0.15;
-    const x = edgePosition + side * gutter * (0.14 + (index % 7) * 0.085 + age * 0.35 + drift);
-    const y = height * (0.07 + (index % 5) * 0.055 + age * (0.62 + (index % 3) * 0.085));
-    const size = 8 + (index % 5) * 2;
-    const opacity = 0.82 * ease(age * 8) * ease((1 - age) * 5);
-    drawLeaf(context, x, y, size, index + side * age * 7, leafColors[index % 4], opacity);
+    const phase = index * 2.4 + age * (9 + (index % 4) * 2);
+    const sway = Math.sin(phase) * (0.08 + age * 0.12);
+    const x = edgePosition + side * gutter * (0.19 + (index % 7) * 0.087 + age * 0.28 + sway);
+    const descent = age * (0.55 + age * 0.45);
+    const y = height * (0.07 + (index % 5) * 0.055 + descent * (0.68 + (index % 3) * 0.065));
+    const size = (17 + (index % 5) * 3) * (compact ? 0.74 : 1);
+    const angle = side * (index * 2.4 + age * (2.8 + (index % 4) * 0.75) + Math.sin(phase) * 0.46);
+    const widthScale = 0.3 + 0.7 * Math.abs(Math.cos(phase * 0.67));
+    const opacity = 0.87 * ease(age * 8) * ease((1 - age) * 5);
+    drawLeaf(context, x, y, size, angle, leafColors[index % leafColors.length], opacity, widthScale);
   }
 }
 

@@ -7,9 +7,9 @@
   margin: 0 !important;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 0% 23%, #d4e1c4 0%, transparent 40%),
-    radial-gradient(ellipse at 100% 70%, #dbe6ce 0%, transparent 39%),
-    radial-gradient(ellipse at 95% 0%, #ede5c9 0%, transparent 45%);
+    radial-gradient(ellipse at 0% 23%, #efd0ad 0%, transparent 40%),
+    radial-gradient(ellipse at 100% 70%, #f0d1b9 0%, transparent 39%),
+    radial-gradient(ellipse at 95% 0%, #f3e1bd 0%, transparent 45%);
 }
 
 @media print {
