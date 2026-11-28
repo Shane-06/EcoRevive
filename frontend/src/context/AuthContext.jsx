@@ -32,11 +32,16 @@ export function AuthProvider({ children }) {
    * @param {object} credentials
    * @param {string} credentials.email
    * @param {string} credentials.password
+   * @param {string} [credentials.role] Expected account role
    * @returns {Promise<object>} Authenticated user object
    */
-  const login = useCallback(async ({ email, password }) => {
-    const res = await apiClient.post(API_ENDPOINTS.AUTH.LOGIN, { email, password });
+  const login = useCallback(async ({ email, password, role }) => {
+    const res = await apiClient.post(API_ENDPOINTS.AUTH.LOGIN, { email, password, role });
     const { user: userData, token: jwtToken } = res.data;
+
+    if (role !== undefined && userData?.role !== role) {
+      throw new Error('These credentials do not match the selected role.');
+    }
 
     storage.setItem(STORAGE_KEYS.TOKEN, jwtToken);
     storage.setItem(STORAGE_KEYS.USER, userData);

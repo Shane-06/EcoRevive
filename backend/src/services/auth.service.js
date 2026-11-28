@@ -9,6 +9,7 @@ const {
 } = require('../utils/errors');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOGIN_ROLES = new Set(['contributor', 'caretaker', 'admin']);
 
 class AuthService {
   /**
@@ -74,14 +75,18 @@ class AuthService {
    * @param {object} input
    * @param {string} input.email
    * @param {string} input.password
+   * @param {string} [input.role] - Expected account role
    * @returns {Promise<{user: object, token: string}>}
    */
-  async login({ email, password }) {
+  async login({ email, password, role }) {
     if (!email || typeof email !== 'string' || email.trim() === '') {
       throw new BadRequestError('Email is required');
     }
     if (!password || typeof password !== 'string' || password === '') {
       throw new BadRequestError('Password is required');
+    }
+    if (role !== undefined && !LOGIN_ROLES.has(role)) {
+      throw new BadRequestError('Choose a valid sign-in role.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -95,6 +100,9 @@ class AuthService {
     const isMatch = await comparePassword(password, user.password_hash);
     if (!isMatch) {
       throw new UnauthorizedError('Invalid email or password');
+    }
+    if (role !== undefined && user.role !== role) {
+      throw new UnauthorizedError('These credentials do not match the selected role.', 'LOGIN_ROLE_MISMATCH');
     }
 
     const userPayload = {

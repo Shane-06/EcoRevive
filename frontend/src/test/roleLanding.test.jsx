@@ -149,6 +149,7 @@ describe('Role-Based Default Landing Page & Navigation Suite', () => {
         </MemoryRouter>
       );
 
+      fireEvent.click(screen.getByRole('button', { name: 'Contributor', exact: true }));
       fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'carol@ecorevive.org' } });
       fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
@@ -179,6 +180,7 @@ describe('Role-Based Default Landing Page & Navigation Suite', () => {
         </MemoryRouter>
       );
 
+      fireEvent.click(screen.getByRole('button', { name: 'Caretaker', exact: true }));
       fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'chris@ecorevive.org' } });
       fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
@@ -210,6 +212,7 @@ describe('Role-Based Default Landing Page & Navigation Suite', () => {
         </MemoryRouter>
       );
 
+      fireEvent.click(screen.getByRole('button', { name: 'Admin', exact: true }));
       fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'admin@ecorevive.org' } });
       fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
@@ -217,6 +220,42 @@ describe('Role-Based Default Landing Page & Navigation Suite', () => {
       expect(await screen.findByText('Admin Executive Dashboard Content')).toBeInTheDocument();
       expect(screen.queryByText('Contributor Workspace')).not.toBeInTheDocument();
       expect(screen.getByTestId('current-location')).toHaveTextContent('/admin/dashboard');
+    });
+
+    it('asks for the role first and lets users correct a mismatch without starting a session', async () => {
+      const email = 'contributor@ecorevive.test';
+      const password = 'example-password';
+      const post = vi.spyOn(apiClient, 'post').mockResolvedValue({
+        data: { user: { id: 'c1', email, role: ROLES.CONTRIBUTOR }, token: 'contributor-token' },
+      });
+      renderWithAppRoutes('/login');
+
+      expect(screen.queryByLabelText('Email Address')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Admin', exact: true }));
+      expect(post).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Email Address')).toHaveFocus();
+      fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: email } });
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('These credentials do not match the selected role.');
+      expect(post).toHaveBeenCalledWith('/auth/login', { email, password, role: ROLES.ADMIN });
+      expect(storage.getItem(STORAGE_KEYS.TOKEN)).toBeNull();
+      expect(storage.getItem(STORAGE_KEYS.USER)).toBeNull();
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/login');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Change role' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Contributor', exact: true }));
+      expect(screen.getByLabelText('Email Address')).toHaveValue(email);
+      expect(screen.getByLabelText('Password')).toHaveValue('');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
+
+      expect(await screen.findByRole('navigation', { name: 'Contributor navigation' })).toBeInTheDocument();
+      expect(screen.getByTestId('current-location')).toHaveTextContent('/dashboard');
+      expect(post).toHaveBeenLastCalledWith('/auth/login', { email, password, role: ROLES.CONTRIBUTOR });
+      expect(storage.getItem(STORAGE_KEYS.TOKEN)).toBe('contributor-token');
     });
 
     it('Caretaker logging in after visiting an admin route safely lands on /monitor', async () => {
@@ -245,6 +284,7 @@ describe('Role-Based Default Landing Page & Navigation Suite', () => {
         </MemoryRouter>
       );
 
+      fireEvent.click(screen.getByRole('button', { name: 'Caretaker', exact: true }));
       fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'chris@ecorevive.org' } });
       fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'password123' } });
       fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));

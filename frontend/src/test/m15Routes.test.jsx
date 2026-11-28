@@ -165,6 +165,7 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
     });
 
     renderWithRouter('/admin?status=Rejected&page=2');
+    fireEvent.click(screen.getByRole('button', { name: 'Admin', exact: true }));
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'admin@ecorevive.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example-password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }));
