@@ -115,8 +115,8 @@ export default function QrCodeCard({
             rel="noreferrer"
             className="text-[11px] text-charcoal-500 hover:text-forest-900 underline inline-flex items-center gap-1 transition-colors"
           >
-            <span>{profileUrl}</span>
-            <ExternalLink className="w-3 h-3" />
+            <span className="min-w-0 break-all">{profileUrl}</span>
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
           </a>
         </div>
       )}

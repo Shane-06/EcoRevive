@@ -82,6 +82,7 @@ function AdminQueueRedirect() {
 function WorkspaceRouteLayout() {
   const { isAuthenticated, user, loading } = useAuth();
   const isMap = useMatch('/map');
+  const isTreeProfile = useMatch('/tree/:treeId');
 
   if (loading) {
     return <LoadingSpinner fullScreen message="Checking authentication session..." />;
@@ -91,7 +92,7 @@ function WorkspaceRouteLayout() {
     return <WorkspaceLayout />;
   }
 
-  return isMap ? <MainLayout /> : <Outlet />;
+  return isMap || isTreeProfile ? <MainLayout /> : <Outlet />;
 }
 
 function WorkspaceResource({ Page, adminPath }) {
@@ -118,6 +119,7 @@ export default function AppRoutes() {
 
       <Route element={<WorkspaceRouteLayout />}>
         <Route path="/map" element={<WorkspaceResource Page={MapPage} adminPath="/admin/map" />} />
+        <Route path="/tree/:treeId" element={<WorkspaceResource Page={PublicTreeProfilePage} />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<RoleRoute allowedRoles={[ROLES.CONTRIBUTOR, ROLES.CARETAKER, ROLES.ADMIN]} />}>
             <Route path="/dashboard" element={<DashboardRoute />} />
@@ -146,7 +148,6 @@ export default function AppRoutes() {
       <Route element={<MainLayout />}>
         {/* Public Routes */}
         <Route path="/" element={<RootRoute />} />
-        <Route path="/tree/:treeId" element={<PublicTreeProfilePage />} />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
         {/* 404 Catch-All Route */}

@@ -27,6 +27,25 @@ function mockMapData() {
   vi.spyOn(suitabilityService, 'assessSuitability').mockResolvedValue({});
 }
 
+const verifiedTree = {
+  id: 'tree-1',
+  treeId: 'ER-PLT-00001',
+  species: 'Neem',
+  status: 'Verified',
+  plantedOn: '2026-08-30',
+  latitude: 30.65,
+  longitude: 76.78,
+};
+
+function mockPublicIdentity() {
+  vi.spyOn(identityService, 'getPublicProfile').mockResolvedValueOnce({ tree: verifiedTree });
+  vi.spyOn(identityService, 'getPublicQr').mockResolvedValueOnce({
+    treeId: verifiedTree.treeId,
+    profileUrl: `http://localhost:5173/tree/${verifiedTree.treeId}`,
+    qrDataUrl: 'data:image/png;base64,sample',
+  });
+}
+
 describe('Milestone 15 — Route Guards & Access Control Tests', () => {
   beforeEach(() => {
     storage.clear();
@@ -45,25 +64,32 @@ describe('Milestone 15 — Route Guards & Access Control Tests', () => {
   };
 
   it('Public Route: should allow unauthenticated access to /tree/:treeId', async () => {
-    vi.spyOn(identityService, 'getPublicProfile').mockResolvedValueOnce({
-      tree: {
-        treeId: 'ER-PLT-00001',
-        species: 'Neem',
-        status: 'Verified',
-        plantedOn: '2026-08-30',
-        latitude: 30.65,
-        longitude: 76.78,
-      },
-    });
-    vi.spyOn(identityService, 'getPublicQr').mockResolvedValueOnce({
-      treeId: 'ER-PLT-00001',
-      profileUrl: 'http://localhost:5173/tree/ER-PLT-00001',
-      qrDataUrl: 'data:image/png;base64,sample',
-    });
-
+    mockPublicIdentity();
     renderWithRouter('/tree/ER-PLT-00001');
 
     expect(await screen.findByText('Public Registry View')).toBeInTheDocument();
+    expect(screen.getByTestId('qr-code-image')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign In', exact: true })).toBeInTheDocument();
+  });
+
+  it('keeps the contributor workspace when opening a verified tree and its public QR from My Plantations', async () => {
+    storage.setItem(STORAGE_KEYS.TOKEN, 'mock-contributor-jwt');
+    storage.setItem(STORAGE_KEYS.USER, { id: 'c1', name: 'Contributor Joe', role: ROLES.CONTRIBUTOR });
+    vi.spyOn(treeService, 'getMyPlantations').mockResolvedValue({ trees: [verifiedTree] });
+    mockPublicIdentity();
+    renderWithRouter('/trees');
+
+    const navigation = await screen.findByRole('navigation', { name: 'Contributor navigation' });
+    fireEvent.click(await screen.findByRole('link', { name: 'View Public Profile & QR' }));
+
+    expect(await screen.findByRole('heading', { name: 'Tree Profile & QR Code' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Contributor navigation' })).toBe(navigation);
+    expect(screen.queryByRole('link', { name: 'Home', exact: true })).not.toBeInTheDocument();
+    expect(screen.getByTestId('qr-code-image')).toBeInTheDocument();
+    expect(screen.getByTestId('resource-location')).toHaveTextContent('/tree/ER-PLT-00001');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back to My Plantations' }));
+    expect(await screen.findByRole('heading', { name: 'Contributor Plantation Hub' })).toBeInTheDocument();
   });
 
   it('Protected Contributor Route: should block unauthenticated access to /trees and redirect to /login', () => {
