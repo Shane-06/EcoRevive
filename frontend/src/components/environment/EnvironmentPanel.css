@@ -1,0 +1,29 @@
+.environment-panel--compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+}
+
+.environment-source-card {
+  min-width: 0;
+  container: environment-source / inline-size;
+}
+
+.environment-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.environment-metrics--soil > :last-child {
+  grid-column: 1 / -1;
+}
+
+@container environment-source (min-width: 22rem) {
+  .environment-metrics--soil { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .environment-metrics--soil > :last-child { grid-column: auto; }
+}
+
+@container environment-source (min-width: 29rem) {
+  .environment-metrics--weather { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

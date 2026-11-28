@@ -138,7 +138,7 @@ export default function SuitabilityPanel({
 
       {/* Overall Assessment Banner */}
       <div className={`p-5 rounded-2xl ${config.bgColor} border ${config.borderColor} shadow-subtle space-y-3`}>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className="text-xs text-charcoal-600 block">Evaluated Species:</span>
             <h3 className="text-xl font-serif font-bold text-charcoal-900 leading-tight">{species}</h3>
@@ -152,7 +152,7 @@ export default function SuitabilityPanel({
             data-testid={`overall-status-${statusKey}`}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold uppercase tracking-wider shadow-subtle ${config.badgeClass}`}
           >
-            <StatusIcon className="w-4 h-4" />
+            <StatusIcon className="w-4 h-4 shrink-0" />
             <span>{config.label}</span>
           </div>
         </div>
@@ -183,7 +183,7 @@ export default function SuitabilityPanel({
           Biological Check Breakdown
         </h4>
 
-        <div className="grid grid-cols-1 gap-2.5">
+        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
           {checkItems.map(({ key, title, icon: Icon, check }) => {
             const checkStatus = check?.status || 'insufficient_data';
             const checkConfig = STATUS_CONFIGS[checkStatus] || STATUS_CONFIGS.insufficient_data;
@@ -195,7 +195,7 @@ export default function SuitabilityPanel({
                 data-testid={`check-${key}`}
                 className="p-3.5 rounded-xl bg-white border border-warm-400 shadow-subtle space-y-1.5"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Icon className="w-4 h-4 text-charcoal-500" />
                     <span className="text-xs font-semibold text-charcoal-900">{title}</span>
@@ -203,7 +203,7 @@ export default function SuitabilityPanel({
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${checkConfig.badgeClass}`}
                   >
-                    <CheckIcon className="w-3 h-3" />
+                    <CheckIcon className="w-3 h-3 shrink-0" />
                     {checkConfig.label}
                   </span>
                 </div>

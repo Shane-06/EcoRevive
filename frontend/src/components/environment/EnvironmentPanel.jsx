@@ -1,6 +1,7 @@
 import { Cloud, Droplets, Wind, Thermometer, Layers, AlertCircle, CheckCircle2, Info, RefreshCw, Compass, Building2, Clock } from 'lucide-react';
 import LoadingSpinner from '../common/LoadingSpinner';
 import ErrorAlert from '../common/ErrorAlert';
+import './EnvironmentPanel.css';
 
 /**
  * Environmental Information Panel with Partial Failure Support.
@@ -49,7 +50,7 @@ export default function EnvironmentPanel({
   const { weather, soil, location } = environment;
 
   return (
-    <div data-testid="environment-panel" className="space-y-4">
+    <div data-testid="environment-panel" className={compact ? 'environment-panel--compact' : 'space-y-4'}>
       {/* Header bar */}
       {!compact && <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -78,7 +79,7 @@ export default function EnvironmentPanel({
       )}
 
       {/* Atmospheric Weather Section */}
-      <div className="p-5 rounded-2xl bg-white border border-warm-400 space-y-3.5 shadow-card">
+      <div className="environment-source-card p-4 sm:p-5 rounded-2xl bg-white border border-warm-400 space-y-3.5 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="w-4 h-4 text-forest-700" />
@@ -118,10 +119,10 @@ export default function EnvironmentPanel({
                 </div>
               </div>
             )}
-            <div className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-4'}`}>
+            <div className="environment-metrics environment-metrics--weather">
               <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] text-charcoal-500">
-                  <Thermometer className="w-3.5 h-3.5 text-forest-700" />
+                  <Thermometer className="w-3.5 h-3.5 shrink-0 text-forest-700" />
                   <span>Temperature</span>
                 </div>
                 <div className="text-sm font-bold font-mono text-charcoal-900">
@@ -131,7 +132,7 @@ export default function EnvironmentPanel({
 
               <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] text-charcoal-500">
-                  <Droplets className="w-3.5 h-3.5 text-forest-700" />
+                  <Droplets className="w-3.5 h-3.5 shrink-0 text-forest-700" />
                   <span>Humidity</span>
                 </div>
                 <div className="text-sm font-bold font-mono text-charcoal-900">
@@ -141,7 +142,7 @@ export default function EnvironmentPanel({
 
               <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] text-charcoal-500">
-                  <Wind className="w-3.5 h-3.5 text-forest-700" />
+                  <Wind className="w-3.5 h-3.5 shrink-0 text-forest-700" />
                   <span>Wind Speed</span>
                 </div>
                 <div className="text-sm font-bold font-mono text-charcoal-900">
@@ -151,10 +152,10 @@ export default function EnvironmentPanel({
 
               <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] text-charcoal-500">
-                  <Cloud className="w-3.5 h-3.5 text-forest-700" />
+                  <Cloud className="w-3.5 h-3.5 shrink-0 text-forest-700" />
                   <span>Condition</span>
                 </div>
-                <div className="text-xs font-semibold text-charcoal-800 truncate" title={weather.data.condition || 'Clear'}>
+                <div className="text-xs font-semibold text-charcoal-800 break-words">
                   {weather.data.condition || 'Clear'}
                 </div>
               </div>
@@ -168,7 +169,7 @@ export default function EnvironmentPanel({
             {weather.metadata?.attribution && <a href={weather.metadata.attributionUrl} className="text-xs text-forest-700 underline" target="_blank" rel="noreferrer">{weather.metadata.attribution}</a>}
 
             {weather.data.forecast && (weather.data.forecast.minTemp != null || weather.data.forecast.maxTemp != null) && (
-              <div className="px-3.5 py-2 rounded-xl bg-warm-50 border border-warm-300 text-xs text-charcoal-600 flex items-center justify-between">
+              <div className="px-3.5 py-2 rounded-xl bg-warm-50 border border-warm-300 text-xs text-charcoal-600 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span>Daily Forecast Range:</span>
                 <span className="font-semibold text-charcoal-900 font-mono">
                   Min: {weather.data.forecast.minTemp ?? '--'}°C / Max: {weather.data.forecast.maxTemp ?? '--'}°C
@@ -190,7 +191,7 @@ export default function EnvironmentPanel({
       </div>
 
       {/* Soil Properties Section */}
-      <div className="p-5 rounded-2xl bg-white border border-warm-400 space-y-3.5 shadow-card">
+      <div className="environment-source-card p-4 sm:p-5 rounded-2xl bg-white border border-warm-400 space-y-3.5 shadow-card">
         {(() => {
           const isSoilLoading = soil?.status === 'loading';
           const isExactAvailable =
@@ -263,7 +264,7 @@ export default function EnvironmentPanel({
                   {soil.metadata?.sourceLocation && !isRegional && <p className="text-xs text-charcoal-500">Modeled sample: {soil.metadata.sourceLocation.latitude.toFixed(5)}, {soil.metadata.sourceLocation.longitude.toFixed(5)}</p>}
                   {soil.metadata?.attribution && <a href={soil.metadata.attributionUrl} className="text-xs text-forest-700 underline" target="_blank" rel="noreferrer">{soil.metadata.attribution}</a>}
 
-                  <div className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-3'}`}>
+                  <div className="environment-metrics environment-metrics--soil">
                     <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                       <div className="text-[11px] text-charcoal-500">
                         {isRegional ? 'Regional pH' : 'Topsoil pH'}
@@ -277,10 +278,7 @@ export default function EnvironmentPanel({
 
                     <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 space-y-1">
                       <div className="text-[11px] text-charcoal-500">Texture Class</div>
-                      <div
-                        className="text-sm font-bold text-charcoal-900 truncate"
-                        title={soil.data.texture || 'Unclassified'}
-                      >
+                      <div className="text-sm font-bold text-charcoal-900 break-words">
                         {soil.data.texture || 'Unclassified'}
                       </div>
                     </div>
@@ -296,7 +294,7 @@ export default function EnvironmentPanel({
                   </div>
 
                   <div className="p-3 rounded-xl bg-warm-50 border border-warm-300 text-xs text-charcoal-600 space-y-1">
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px]">
                       <span>Texture Composition:</span>
                       <span className="text-charcoal-800 font-mono">
                         Clay: {soil.data.clayPercentage !== null && soil.data.clayPercentage !== undefined ? `${soil.data.clayPercentage}%` : '--'} | Sand: {soil.data.sandPercentage !== null && soil.data.sandPercentage !== undefined ? `${soil.data.sandPercentage}%` : '--'} | Silt: {soil.data.siltPercentage !== null && soil.data.siltPercentage !== undefined ? `${soil.data.siltPercentage}%` : '--'}
@@ -332,9 +330,9 @@ export default function EnvironmentPanel({
       </div>
 
       {/* Additional Providers Scope Footnote */}
-      <div className="p-3 rounded-xl bg-warm-100 border border-warm-300 text-[11px] text-charcoal-500 flex items-center justify-between">
+      <div className="col-span-full p-3 rounded-xl bg-warm-100 border border-warm-300 text-[11px] text-charcoal-500 flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5 text-charcoal-400" />
+          <Info className="w-3.5 h-3.5 shrink-0 text-charcoal-400" />
           Terrain, Land Cover & Hydrology
         </span>
         <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-warm-200 border border-warm-300 text-charcoal-600">

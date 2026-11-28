@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Cloud, Crosshair, Leaf, LocateFixed, MapPin, MousePointer2, Navigation, RefreshCw, Search, Sprout, TreePine } from 'lucide-react';
+import { ArrowDown, Cloud, Crosshair, Leaf, LocateFixed, MapPin, MousePointer2, Navigation, RefreshCw, Search, Sprout, TreePine } from 'lucide-react';
 import MapView from '../components/map/MapView';
 import WorkspaceHeader from '../components/workspace/WorkspaceHeader';
 import TreeDetailCard from '../components/map/TreeDetailCard';
@@ -346,7 +346,7 @@ export default function MapPage({ workspaceRole }) {
   const analysisLongitude = displayedLocation?.longitude ?? selectedLocation.lng;
 
   return (
-    <div className={workspaceRole ? 'map-page map-page--workspace' : 'map-page'}>
+    <div className="map-page">
       {workspaceRole ? (
         <WorkspaceHeader
           role={workspaceRole}
@@ -409,11 +409,14 @@ export default function MapPage({ workspaceRole }) {
                 <span><i className="map-legend-tree"><TreePine size={12} aria-hidden="true" /></i> Verified tree</span>
                 <span><i className="map-legend-point"><Crosshair size={12} aria-hidden="true" /></i> Assessment point</span>
               </div>
-              <span className="map-viewport-status" role="status">
-                {viewportStatus === 'loading' && 'Loading trees…'}
-                {viewportStatus === 'unavailable' && 'Tree data unavailable'}
-                {viewportStatus === 'ready' && `${trees.length} ${trees.length === 1 ? 'tree' : 'trees'} in view`}
-              </span>
+              <div className="map-legend-actions">
+                <span className="map-viewport-status" role="status">
+                  {viewportStatus === 'loading' && 'Loading trees…'}
+                  {viewportStatus === 'unavailable' && 'Tree data unavailable'}
+                  {viewportStatus === 'ready' && `${trees.length} ${trees.length === 1 ? 'tree' : 'trees'} in view`}
+                </span>
+                <a className="map-analysis-link" href="#site-analysis">View site analysis <ArrowDown size={14} aria-hidden="true" /></a>
+              </div>
             </div>
           </section>
 
@@ -443,26 +446,28 @@ export default function MapPage({ workspaceRole }) {
           )}
         </div>
 
-        <aside className="map-analysis" aria-labelledby="map-analysis-title">
-          <div className="map-analysis-heading">
-            <div>
-              <h2 id="map-analysis-title">Site analysis</h2>
-              <p><MapPin size={14} aria-hidden="true" /> {analysisLatitude.toFixed(4)}, {analysisLongitude.toFixed(4)}</p>
+        <section id="site-analysis" tabIndex={-1} className="map-analysis" aria-labelledby="map-analysis-title">
+          <div className="map-analysis-toolbar">
+            <div className="map-analysis-heading">
+              <div>
+                <h2 id="map-analysis-title">Site analysis</h2>
+                <p><MapPin size={14} aria-hidden="true" /> {analysisLatitude.toFixed(4)}, {analysisLongitude.toFixed(4)}</p>
+              </div>
+              {activeTab === 'environment' && (
+                <button type="button" className="map-icon-button" title="Refresh environmental metrics" aria-label="Refresh environmental metrics"
+                  onClick={() => fetchEnvironment(selectedLocation, true)}>
+                  <RefreshCw size={16} aria-hidden="true" />
+                </button>
+              )}
             </div>
-            {activeTab === 'environment' && (
-              <button type="button" className="map-icon-button" title="Refresh environmental metrics" aria-label="Refresh environmental metrics"
-                onClick={() => fetchEnvironment(selectedLocation, true)}>
-                <RefreshCw size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
 
-          <div className="map-analysis-tabs" role="group" aria-label="Site analysis views">
-            {ANALYSIS_TABS.map(({ id, label, Icon }) => (
-              <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}>
-                <Icon size={15} aria-hidden="true" /> {label}
-              </button>
-            ))}
+            <div className="map-analysis-tabs" role="group" aria-label="Site analysis views">
+              {ANALYSIS_TABS.map(({ id, label, Icon }) => (
+                <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}>
+                  <Icon size={15} aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="map-analysis-content">
@@ -477,7 +482,7 @@ export default function MapPage({ workspaceRole }) {
             )}
 
             {activeTab === 'suitability' && (
-              <div className="space-y-4">
+              <div className="map-suitability-grid">
                 <SpeciesSelector
                   speciesList={speciesList}
                   selectedSpecies={selectedSpecies}
@@ -497,7 +502,7 @@ export default function MapPage({ workspaceRole }) {
             )}
 
             {activeTab === 'species' && (
-              <div className="space-y-4">
+              <div className="map-species-grid">
                 <SpeciesSelector
                   speciesList={speciesList}
                   selectedSpecies={selectedSpecies}
@@ -526,7 +531,7 @@ export default function MapPage({ workspaceRole }) {
               </div>
             )}
           </div>
-        </aside>
+        </section>
       </div>
     </div>
   );

@@ -119,6 +119,13 @@ describe('Milestone 14 — MapPage End-to-End Integration Tests', () => {
       expect(screen.getByText('Soil Properties (0–5cm)')).toBeInTheDocument();
       expect(screen.getByText('7.1')).toBeInTheDocument();
     });
+
+    const map = screen.getByRole('region', { name: 'Tree map and coordinates' });
+    const analysis = screen.getByRole('region', { name: 'Site analysis' });
+    expect(map.compareDocumentPosition(analysis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(map.querySelector('a[href="#site-analysis"]')).toHaveTextContent('View site analysis');
+    expect(analysis).toHaveAttribute('id', 'site-analysis');
+    expect(analysis).toContainElement(screen.getByTestId('environment-panel'));
   });
 
   it('should switch to Suitability tab and display deterministic evaluation', async () => {
